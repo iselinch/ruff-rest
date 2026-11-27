@@ -1,0 +1,27 @@
+# --- Secrets: never commit ---------------------------------------------
+.env
+.env.*
+!.env.example
+**/arduino_secrets.h
+
+# --- Claude Code: personal files (shared ones live in .claude/) ----------
+CLAUDE.local.md
+.claude/settings.local.json
+
+# --- Node / Python -----------------------------------------------------
+node_modules/
+npm-debug.log*
+__pycache__/
+.venv/
+
+# --- Data --------------------------------------------------------------
+*.sqlite
+*.sqlite3
+*.db
+# Raw dog recordings stay local; commit only small labelled samples.
+recordings/raw/
+
+# --- Misc --------------------------------------------------------------
+*.zip
+.DS_Store
+Thumbs.db

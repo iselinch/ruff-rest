@@ -1,0 +1,13 @@
+# Store text files with LF line endings, so Windows laptops and the Linux Pi agree.
+* text=auto eol=lf
+
+# Windows-only scripts keep CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.pdf binary
+*.zip binary
