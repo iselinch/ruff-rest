@@ -16,7 +16,11 @@ description: Use when preparing, rehearsing or troubleshooting the 8 December 20
 2. ESP32 off or broken: replay recorded data with `tools/replay/` (same topic, same format) so the app
    behaves exactly as live.
 3. No internet at all: run the app on a laptop on `localhost` with the replay tool.
-4. Everything fails: the **backup video** of a full working session.
+4. Push not arriving: keep the app open on screen; the live view shows the alert in the app
+   from the Pi's live data (works even in Expo Go).
+5. Everything fails: the **backup video** of a full working session.
+
+Demo phones: the two Pixel 9 Pros. One runs the demo, the other is the backup, both with the development build.
 
 ## Demo script (about 3 minutes)
 
@@ -31,6 +35,7 @@ description: Use when preparing, rehearsing or troubleshooting the 8 December 20
 
 - [ ] Replay tool tested with a real recording
 - [ ] Backup video on two devices
-- [ ] Phone added to home screen, notifications on (iPhone: iOS 16.4+)
+- [ ] Development build installed on **both Pixel 9 Pros**, notifications allowed, one test push received
+- [ ] App points at the tunnel's HTTPS address (`EXPO_PUBLIC_API_URL`)
 - [ ] Batteries charged, spare 9 V battery
 - [ ] Re-flowed solder joints checked

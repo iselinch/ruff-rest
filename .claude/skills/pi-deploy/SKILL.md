@@ -10,7 +10,7 @@ description: Use when deploying the Node.js app to the Raspberry Pi, setting up 
 1. Raspberry Pi OS (64-bit), updated, SSH on, on the same internet as the hotspot or home Wi-Fi.
 2. Install Node.js LTS (NodeSource or `nvm`). Check with `node --version`.
 3. `git clone` the repo into `/home/pi/wot-dog`, then `cd app && npm ci --omit=dev`.
-4. A human creates `app/.env` from `app/.env.example` (VAPID keys, MQTT topic, thresholds).
+4. A human creates `app/.env` from `app/.env.example` (MQTT topic, thresholds, optional Expo access token).
 5. Install the service: copy `app/deploy/wot-dog.service` to `/etc/systemd/system/`, then
    `sudo systemctl daemon-reload && sudo systemctl enable --now wot-dog`.
 6. Tunnel: `cloudflared tunnel` (or ngrok with its free static domain) pointing at the app's port.

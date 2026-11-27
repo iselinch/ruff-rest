@@ -7,6 +7,10 @@
       "Bash(npm run lint)",
       "Bash(npm test)",
       "Bash(npm test:*)",
+      "Bash(npx expo install:*)",
+      "Bash(npx expo start:*)",
+      "Bash(npx expo-doctor)",
+      "Bash(npx jest:*)",
       "Bash(git status)",
       "Bash(git diff:*)",
       "Bash(git log:*)"
@@ -15,9 +19,17 @@
       "Read(./**/.env)",
       "Read(./**/.env.*)",
       "Read(./**/arduino_secrets.h)",
+      "Read(./**/credentials.json)",
+      "Read(./**/google-services.json)",
+      "Read(./**/GoogleService-Info.plist)",
+      "Read(./**/*.p8)",
+      "Read(./**/*.p12)",
+      "Read(./**/*.jks)",
+      "Read(./**/*.keystore)",
       "Edit(./**/.env)",
       "Edit(./**/arduino_secrets.h)",
-      "Bash(git push --force:*)"
+      "Bash(git push --force:*)",
+      "Bash(npx eas submit:*)"
     ]
   },
   "hooks": {

@@ -3,10 +3,18 @@
 // and the stderr message is shown to Claude so it knows why.
 //
 // Blocked:  .env, .env.local, .env.production, arduino_secrets.h  (also inside shell commands)
+//           and mobile signing/push credentials: credentials.json, google-services.json,
+//           GoogleService-Info.plist, *.p8, *.p12, *.jks, *.keystore
 // Allowed:  .env.example, arduino_secrets.example.h, src/env.js
 
-const SECRET =
-  /(^|[\\/\s"'=])\.env(\.(?!example\b)[\w.-]+)?(?=$|[\s"';|&)])|arduino_secrets\.h\b/;
+const SECRET = new RegExp(
+  [
+    /(^|[\\/\s"'=])\.env(\.(?!example\b)[\w.-]+)?(?=$|[\s"';|&)])/.source,
+    /arduino_secrets\.h\b/.source,
+    /(^|[\\/\s"'=])(credentials\.json|google-services\.json|GoogleService-Info\.plist)\b/.source,
+    /\.(p8|p12|jks|keystore)(?=$|[\s"';|&)])/.source,
+  ].join("|"),
+);
 
 let raw = "";
 process.stdin.on("data", (chunk) => (raw += chunk));

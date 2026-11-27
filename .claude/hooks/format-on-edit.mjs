@@ -13,7 +13,7 @@ process.stdin.on("end", () => {
   } catch {
     process.exit(0);
   }
-  if (!/\.(m?js|cjs|ts|json|css|html|md|ya?ml)$/i.test(file)) process.exit(0);
+  if (!/\.(m?js|cjs|jsx|ts|tsx|json|css|html|md|ya?ml)$/i.test(file)) process.exit(0);
 
   try {
     execFileSync("npx", ["--no-install", "prettier", "--write", file], {

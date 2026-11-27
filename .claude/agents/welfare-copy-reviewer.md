@@ -1,6 +1,6 @@
 ---
 name: welfare-copy-reviewer
-description: Reviews user-facing text — PWA screens, push notification messages, tips, README and poster copy — for claims about the dog's emotions, vet-like advice, or placeholder thresholds stated as fact. Use before merging any change to UI text or notifications, and on poster drafts.
+description: Reviews user-facing text — React Native app screens, push notification messages, tips, README and poster copy — for claims about the dog's emotions, vet-like advice, or placeholder thresholds stated as fact. Use before merging any change to UI text or notifications, and on poster drafts.
 tools: Read, Grep, Glob
 ---
 

@@ -21,4 +21,4 @@ What this makes easier or harder.
 
 Decisions already made (from HANDOFF.md section 2) worth writing up: Nano ESP32 over micro:bit,
 harness over collar, one Node.js app on the Pi, classification on the Pi, tunnel instead of free cloud
-hosting, Web Push over ntfy/Telegram.
+hosting, push alerts through the app (React Native + Expo push) over ntfy/Telegram, and React Native over a PWA.
