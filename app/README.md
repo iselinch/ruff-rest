@@ -3,7 +3,8 @@
 Subscribes to the harness unit's MQTT topic, classifies each second as **resting** or **restless**,
 and runs home-alone training sessions: **Leaving now** → live view while away → **I'm home** → report and
 next-step tip, with history. Everything is stored in SQLite (`data/puppy.db`).
-Web Push alerts, the PWA install and the Pi service/tunnel come next (HANDOFF 6.2.5, 6.3, 6.4).
+Sends Expo push notifications to the phone app (restless alert, harness offline). The full API is in
+[`docs/api.md`](../docs/api.md). The Pi service/tunnel comes next (HANDOFF 6.4).
 
 ## Run it
 
@@ -43,8 +44,9 @@ env SETTLE_CALM_SECONDS=30 ALERT_AFTER_SECONDS=20 npm start
 |---|---|---|
 | `EPISODE_MIN_SECONDS` (N) | 10 | Restless this long in a row counts as one restless spell |
 | `SETTLE_CALM_SECONDS` (M) | 180 | Time to settle = from leaving until the first calm stretch this long |
-| `ALERT_AFTER_SECONDS` (K) | 300 | Restless this long in a row fires an alert (logged and shown now, push later) |
+| `ALERT_AFTER_SECONDS` (K) | 300 | Restless this long in a row sends a push to every registered phone |
 | `ALERT_COOLDOWN_SECONDS` | 600 | No second alert within this time |
+| `OFFLINE_ALERT_SECONDS` | 60 | No data this long during a session sends a "Harness offline" push (once per silence) |
 
 Tip: too little data (harness offline more than half the time) → no suggestion. Alert fired, restless at least
 50% of the time, or never settled → **shorter**. Settled within 5 min and restless at most 10% → **longer**.
@@ -69,8 +71,9 @@ npm test
 ```
 
 Covers the classifier, message validation, the offline watchdog, the session rules (episodes, settling,
-alert and cooldown, gaps, tips, per-minute summaries), SQLite storage and resume after restart, and an
-end-to-end run: local broker → app → `/api/live` → start and end a session over the API.
+alert and cooldown, gaps, tips, per-minute summaries), SQLite storage and resume after restart, push (text,
+tokens stored once, unregistered tokens removed, offline push timing) with a fake Expo client, and an
+end-to-end run: local broker → app → `/api/live` → register a phone, start a session, alert push, end it.
 
 ## How it works
 
@@ -82,7 +85,8 @@ end-to-end run: local broker → app → `/api/live` → start and end a session
 | `src/live.js` | Current state, device online/offline (10 s without data), last 5 min of history |
 | `src/session.js` | Session rules: restless spells, time to settle, alert, report, next-step tip |
 | `src/sessions.js` | Starts and ends sessions, feeds them data, resumes after a restart |
-| `src/db.js` | SQLite tables `sessions` and `minute_summaries` |
+| `src/db.js` | SQLite tables `sessions`, `minute_summaries` and `push_subscriptions` |
+| `src/push.js` | Push text, sending through Expo, removing tokens Expo no longer knows |
 | `src/server.js` | The API below, and serves `public/` |
 | `public/` | The app: Home, While away, Report, History |
 
@@ -96,5 +100,13 @@ end-to-end run: local broker → app → `/api/live` → start and end a session
 | `GET /api/sessions/:id` | One report with its per-minute timeline |
 | `GET /api/live` | Server-Sent Events: state, activity, device online, running session, every second |
 | `GET /api/state` | The same snapshot as JSON |
+| `GET /api/health` | `{ ok, time }`: is the Pi reachable? |
+| `POST /api/push/subscribe` | Store the phone's Expo push token. Body `{ "token": "ExponentPushToken[…]", "platform": "android" }` |
+| `DELETE /api/push/subscribe` | Remove it. Body `{ "token": "…" }` |
+
+Details, examples and error codes: [`docs/api.md`](../docs/api.md).
+
+| Script | Job |
+|---|---|
 | `scripts/simulate.js` | Publishes fake data in the device format |
 | `scripts/local-broker.js` | Small local MQTT broker for offline testing |

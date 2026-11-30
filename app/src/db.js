@@ -29,6 +29,11 @@ CREATE TABLE IF NOT EXISTS minute_summaries (
   data_seconds     INTEGER NOT NULL,
   PRIMARY KEY (session_id, minute_start)
 );
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  token      TEXT PRIMARY KEY,                -- ExponentPushToken[...]
+  platform   TEXT,                            -- android | ios | NULL
+  created_at INTEGER NOT NULL                 -- ms since 1970 (UTC)
+);
 `;
 
 const toSession = (row) =>
@@ -74,6 +79,10 @@ export function openDb(file = 'data/puppy.db') {
         data_seconds = data_seconds + excluded.data_seconds`),
     minutes: db.prepare(`SELECT minute_start, mean_activity, restless_seconds, data_seconds
       FROM minute_summaries WHERE session_id = ? ORDER BY minute_start`),
+    pushInsert: db.prepare('INSERT INTO push_subscriptions (token, platform, created_at) VALUES (?, ?, ?) ON CONFLICT (token) DO NOTHING'),
+    pushGet: db.prepare('SELECT token, created_at FROM push_subscriptions WHERE token = ?'),
+    pushDelete: db.prepare('DELETE FROM push_subscriptions WHERE token = ?'),
+    pushAll: db.prepare('SELECT token FROM push_subscriptions ORDER BY created_at'),
   };
 
   return {
@@ -102,6 +111,14 @@ export function openDb(file = 'data/puppy.db') {
         restlessSeconds: m.restless_seconds,
         dataSeconds: m.data_seconds,
       })),
+    /** Store a push token once. Returns { created, token, createdAt }. */
+    addPushToken(token, platform, createdAt) {
+      const created = q.pushInsert.run(token, platform ?? null, createdAt).changes > 0;
+      const row = q.pushGet.get(token);
+      return { created, token: row.token, createdAt: row.created_at };
+    },
+    removePushToken: (token) => q.pushDelete.run(token).changes > 0,
+    pushTokens: () => q.pushAll.all().map((r) => r.token),
     close: () => db.close(),
   };
 }

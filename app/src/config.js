@@ -19,6 +19,10 @@ export const config = {
   windowSeconds: num('WINDOW_SECONDS', 2),
   // Device watchdog (HANDOFF 6.2.7)
   offlineAfterSeconds: num('OFFLINE_AFTER_SECONDS', 10),
+  // Push (docs/api.md): "Harness offline" push after this long without data during a session.
+  offlineAlertSeconds: num('OFFLINE_ALERT_SECONDS', 60),
+  // Only needed if "enhanced push security" is turned on for the Expo project. Keep it in .env only.
+  expoAccessToken: process.env.EXPO_ACCESS_TOKEN ?? '',
   // How much history the live page gets when it first connects
   historySeconds: num('HISTORY_SECONDS', 300),
   dbFile: process.env.DB_FILE ?? 'data/puppy.db',

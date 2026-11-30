@@ -24,7 +24,7 @@ Put every call in `mobile/src/api.ts`, so screens never build URLs themselves.
 
 | Method and path | Status | Used by | Purpose |
 |---|---|---|---|
-| `GET /api/health` | 🔨 | Home, Settings | Is the Pi reachable? |
+| `GET /api/health` | ✅ | Home, Settings | Is the Pi reachable? |
 | `GET /api/state` | ✅ | Home, While away (fallback) | Current snapshot + last 5 min of activity |
 | `GET /api/live` | ✅ | While away, Home | Server-Sent Events: a new snapshot on every change (about once a second) |
 | `POST /api/sessions/start` | ✅ | Home ("Leaving now") | Start a training session |
@@ -32,12 +32,12 @@ Put every call in `mobile/src/api.ts`, so screens never build URLs themselves.
 | `GET /api/sessions` | ✅ | History | Past sessions, newest first |
 | `GET /api/sessions/:id` | ✅ | Report | One session with its per-minute timeline |
 | `GET /api/rules` | ✅ | Report (small print), exam demo | The current placeholder thresholds |
-| `POST /api/push/subscribe` | 🔨 | Settings | Store this phone's Expo push token |
-| `DELETE /api/push/subscribe` | 🔨 | Settings | Remove it (notifications turned off) |
+| `POST /api/push/subscribe` | ✅ | Settings | Store this phone's Expo push token |
+| `DELETE /api/push/subscribe` | ✅ | Settings | Remove it (notifications turned off) |
 
 ---
 
-### `GET /api/health` 🔨
+### `GET /api/health` ✅
 
 ```json
 { "ok": true, "time": 1795443706183 }
@@ -215,7 +215,7 @@ The current thresholds. **All are placeholders** until they have a source.
 }
 ```
 
-### `POST /api/push/subscribe` 🔨
+### `POST /api/push/subscribe` ✅
 
 Called after the owner taps "Enable notifications" and the app has an Expo push token
 (see the expo-push skill).
@@ -226,13 +226,14 @@ Called after the owner taps "Enable notifications" and the app has an Expo push 
 
 `201` the first time, `200` if the token was already stored (never stored twice):
 `{ "token": "ExponentPushToken[…]", "createdAt": 1795443706183 }`.
-Error: `400 INVALID_PUSH_TOKEN` if it is not an Expo push token. `platform` is `"android"` or `"ios"`.
+Error: `400 INVALID_PUSH_TOKEN` if it is not an Expo push token. `platform` is `"android"` or `"ios"` and may be
+left out; anything else gives `400 INVALID_PLATFORM`.
 
-### `DELETE /api/push/subscribe` 🔨
+### `DELETE /api/push/subscribe` ✅
 
 Body `{ "token": "ExponentPushToken[…]" }`. `204 No Content`, also if the token was not stored.
 
-## Push notifications the Pi sends 🔨
+## Push notifications the Pi sends ✅
 
 Sent through `expo-server-sdk` to every stored token. The `data` part tells the app where to go when the
 notification is tapped.
@@ -240,7 +241,11 @@ notification is tapped.
 | When | Title | Body | `data` |
 |---|---|---|---|
 | Restless for K minutes in a row (placeholder 5), then a 10 min cooldown | Restless for 5 minutes | Tap to see the live view. | `{ "type": "restless_alert", "sessionId": 12 }` |
-| Harness offline during a session (optional, if time allows) | Harness offline | No data from the harness for 1 minute. | `{ "type": "device_offline", "sessionId": 12 }` |
+| No data from the harness for 1 minute during a session (`OFFLINE_ALERT_SECONDS`), once per silence | Harness offline | No data from the harness for 1 minute. | `{ "type": "device_offline", "sessionId": 12 }` |
+
+The title follows K: with a shorter K for a demo it reads e.g. "Restless for 20 seconds".
+If a phone uninstalls the app or turns notifications off, Expo reports it and the Pi removes that token.
+Push does not work in Expo Go: test it with a development build (see the expo-push skill).
 
 Tapping either one opens While away for that session (or its Report if it has ended).
 Notification text describes restlessness or the harness, never feelings.
@@ -257,6 +262,8 @@ Every error has the same shape, with a fixed `code` the app can check and a `mes
 |---|---|---|
 | 400 | `INVALID_PLANNED_MINUTES` | `plannedMinutes` is not a whole number from 1 to 1440 |
 | 400 | `INVALID_PUSH_TOKEN` | Token missing or not an Expo push token |
+| 400 | `INVALID_PLATFORM` | `platform` is not `"android"` or `"ios"` |
+| 400 | `INVALID_JSON` | The body is not valid JSON |
 | 404 | `SESSION_NOT_FOUND` | No session with that id |
 | 404 | `NOT_FOUND` | Unknown path |
 | 409 | `SESSION_ALREADY_RUNNING` | "Leaving now" while a session runs. Includes `sessionId` |
@@ -265,7 +272,6 @@ Every error has the same shape, with a fixed `code` the app can check and a `mes
 
 Show `message` only in logs. The app writes its own friendly text per `code`.
 A network error (no response at all) means the Pi or the tunnel is down: show "Can't reach the harness hub".
-(The prototype already sends `error` and `sessionId`; `code` is 🔨.)
 
 ## TypeScript types for `mobile/src/api.ts`
 
