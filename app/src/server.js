@@ -1,5 +1,6 @@
 import express from 'express';
 import { fileURLToPath } from 'node:url';
+import { isPushToken } from './push.js';
 
 // HTTP server: serves the app page and the API (HANDOFF 6.2.6).
 //   GET  /api/state              current snapshot + recent history (JSON)
@@ -8,7 +9,15 @@ import { fileURLToPath } from 'node:url';
 //   POST /api/sessions/:id/end   owner is home; returns the report + tip
 //   GET  /api/sessions           past sessions, newest first
 //   GET  /api/sessions/:id       one report with its per-minute timeline
-export function createServer({ live, sessions, rules }) {
+//   GET  /api/health             is the Pi reachable?
+//   POST /api/push/subscribe     store this phone's Expo push token; body { token, platform? }
+//   DELETE /api/push/subscribe   remove it; body { token }
+// Every error is { error, code, sessionId? } (docs/api.md, "Errors").
+const PLATFORMS = ['android', 'ios'];
+
+const apiError = (status, code, message) => Object.assign(new Error(message), { status, code });
+
+export function createServer({ live, sessions, rules, db, now = Date.now }) {
   const app = express();
   app.use(express.json());
   app.use(express.static(fileURLToPath(new URL('../public', import.meta.url))));
@@ -18,6 +27,8 @@ export function createServer({ live, sessions, rules }) {
     session: sessions.live(),
     lastSession: sessions.lastEnded(),
   });
+
+  app.get('/api/health', (_req, res) => res.json({ ok: true, time: now() }));
 
   app.get('/api/state', (_req, res) => res.json({ ...snapshot(), history: live.history }));
 
@@ -47,7 +58,7 @@ export function createServer({ live, sessions, rules }) {
   app.post('/api/sessions/start', (req, res) => {
     const planned = req.body?.plannedMinutes;
     if (planned !== undefined && planned !== null && !(Number.isInteger(planned) && planned > 0 && planned <= 24 * 60)) {
-      return res.status(400).json({ error: 'plannedMinutes must be a whole number of minutes' });
+      throw apiError(400, 'INVALID_PLANNED_MINUTES', 'plannedMinutes must be a whole number from 1 to 1440');
     }
     res.status(201).json(sessions.start(planned ?? null));
   });
@@ -60,16 +71,41 @@ export function createServer({ live, sessions, rules }) {
 
   app.get('/api/sessions/:id', (req, res) => {
     const r = sessions.report(Number(req.params.id));
-    if (!r) return res.status(404).json({ error: 'No such session' });
+    if (!r) throw apiError(404, 'SESSION_NOT_FOUND', 'No such session');
     res.json(r);
   });
 
-  app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
+  app.post('/api/push/subscribe', (req, res) => {
+    const { token, platform } = req.body ?? {};
+    if (!isPushToken(token)) throw apiError(400, 'INVALID_PUSH_TOKEN', 'token must be an Expo push token');
+    if (platform !== undefined && platform !== null && !PLATFORMS.includes(platform)) {
+      throw apiError(400, 'INVALID_PLATFORM', 'platform must be "android" or "ios"');
+    }
+    const { created, ...stored } = db.addPushToken(token, platform, now());
+    res.status(created ? 201 : 200).json(stored);
+  });
 
-  // Errors thrown by the session logic carry an HTTP status
+  app.delete('/api/push/subscribe', (req, res) => {
+    const { token } = req.body ?? {};
+    if (typeof token !== 'string' || token === '') throw apiError(400, 'INVALID_PUSH_TOKEN', 'token is missing');
+    db.removePushToken(token);
+    res.status(204).end();
+  });
+
+  app.use('/api', () => {
+    throw apiError(404, 'NOT_FOUND', 'Not found');
+  });
+
+  // Errors from the routes and the session logic carry an HTTP status and a code
   app.use((err, _req, res, _next) => {
-    if (!err.status) console.error(err);
-    res.status(err.status ?? 500).json({ error: err.message, sessionId: err.sessionId });
+    if (err.type === 'entity.parse.failed') Object.assign(err, { code: 'INVALID_JSON', message: 'Body is not valid JSON' });
+    const status = err.status ?? err.statusCode ?? 500;
+    if (status >= 500) console.error(err);
+    res.status(status).json({
+      error: status >= 500 ? 'Something went wrong on the Pi' : err.message,
+      code: status >= 500 ? 'SERVER_ERROR' : (err.code ?? 'BAD_REQUEST'),
+      ...(err.sessionId !== undefined && { sessionId: err.sessionId }),
+    });
   });
 
   return app;

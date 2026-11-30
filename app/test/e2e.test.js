@@ -11,13 +11,21 @@ const TOPIC = 'ntnu-wot-dog/podengo-7k3q/collar/accel';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 test('MQTT message in, live state out', async (t) => {
+  // Stands in for Expo's push service
+  const pushed = [];
+  const pushClient = {
+    chunkPushNotifications: (msgs) => [msgs],
+    chunkPushNotificationReceiptIds: (ids) => [ids],
+    sendPushNotificationsAsync: async (msgs) => { pushed.push(...msgs); return msgs.map(() => ({ status: 'ok', id: 'r' })); },
+    getPushNotificationReceiptsAsync: async () => ({}),
+  };
   // aedes 1.x: Aedes.createBroker(); aedes 0.x: new Aedes()
   const aedes = aedesPkg.Aedes?.createBroker ? await aedesPkg.Aedes.createBroker() : new aedesPkg.default();
   const broker = createServer(aedes.handle);
   await new Promise((r) => broker.listen(0, r));
   const url = `mqtt://127.0.0.1:${broker.address().port}`;
 
-  const app = start({ mqttUrl: url, mqttTopic: TOPIC, port: 0, restlessThresholdMg: 60, windowSeconds: 2, offlineAfterSeconds: 10, historySeconds: 300, dbFile: ':memory:', rules: { ...DEFAULT_RULES, episodeMinSeconds: 2 } });
+  const app = start({ mqttUrl: url, mqttTopic: TOPIC, port: 0, restlessThresholdMg: 60, windowSeconds: 2, offlineAfterSeconds: 10, offlineAlertSeconds: 60, historySeconds: 300, dbFile: ':memory:', rules: { ...DEFAULT_RULES, episodeMinSeconds: 2, alertAfterSeconds: 3 }, pushClient });
   const ac = new AbortController();
   let pub;
   t.after(async () => {
@@ -77,14 +85,46 @@ test('MQTT message in, live state out', async (t) => {
   const page = await fetch(base + '/');
   assert.match(await page.text(), /<title>Puppy/);
 
+  const health = await (await fetch(`${base}/api/health`)).json();
+  assert.equal(health.ok, true);
+  assert.equal(typeof health.time, 'number');
+
+  const call = (method, path, body) => fetch(base + path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) });
+  const post = (path, body) => call('POST', path, body);
+
+  // Register the phone for push
+  const token = 'ExponentPushToken[e2eeeeeeeeeeeeeeeeeeee]';
+  const bad = await post('/api/push/subscribe', { token: 'nope' });
+  assert.equal(bad.status, 400);
+  assert.equal((await bad.json()).code, 'INVALID_PUSH_TOKEN');
+  assert.equal((await post('/api/push/subscribe', { token, platform: 'windows' })).status, 400);
+  const sub = await post('/api/push/subscribe', { token, platform: 'android' });
+  assert.equal(sub.status, 201);
+  assert.equal((await sub.json()).token, token);
+  assert.equal((await post('/api/push/subscribe', { token, platform: 'android' })).status, 200);
+  assert.deepEqual(app.db.pushTokens(), [token]);
+
+  // Error shape
+  const unknown = await fetch(`${base}/api/nope`);
+  assert.deepEqual([unknown.status, (await unknown.json()).code], [404, 'NOT_FOUND']);
+  const broken = await fetch(`${base}/api/sessions/start`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{oops' });
+  assert.deepEqual([broken.status, (await broken.json()).code], [400, 'INVALID_JSON']);
+
   // A session over the API: leave, the dog moves, come home
-  const post = (path, body) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) });
-  assert.equal((await post('/api/sessions/start', { plannedMinutes: 'ten' })).status, 400);
+  const badMinutes = await post('/api/sessions/start', { plannedMinutes: 'ten' });
+  assert.deepEqual([badMinutes.status, (await badMinutes.json()).code], [400, 'INVALID_PLANNED_MINUTES']);
   const startRes = await post('/api/sessions/start', { plannedMinutes: 10 });
   assert.equal(startRes.status, 201);
   const session = await startRes.json();
-  assert.equal((await post('/api/sessions/start')).status, 409);
+  const again = await post('/api/sessions/start');
+  assert.equal(again.status, 409);
+  assert.deepEqual(await again.json(), { error: 'A session is already running', code: 'SESSION_ALREADY_RUNNING', sessionId: session.id });
   send(moving); await wait(100); send(moving); await wait(100); send(moving); await wait(100); send(still); await wait(200);
+  // Restless for 3 s (K in this test) sends one push to the registered phone
+  assert.equal(pushed.length, 1);
+  assert.equal(pushed[0].to, token);
+  assert.equal(pushed[0].title, 'Restless for 3 seconds');
+  assert.deepEqual(pushed[0].data, { type: 'restless_alert', sessionId: session.id });
   const during = await (await fetch(`${base}/api/state`)).json();
   assert.equal(during.session.id, session.id);
   assert.equal(during.session.restlessEpisodes, 1);
@@ -95,8 +135,16 @@ test('MQTT message in, live state out', async (t) => {
   assert.equal(report.restlessSeconds, 4); // the window still holds movement for one second after it stops
   assert.ok(['longer', 'same', 'shorter', 'unknown'].includes(report.tip));
   assert.equal(report.timeline.length >= 1, true);
-  assert.equal((await post(`/api/sessions/${session.id}/end`)).status, 409);
-  assert.equal((await fetch(`${base}/api/sessions/999`)).status, 404);
+  const ended = await post(`/api/sessions/${session.id}/end`);
+  assert.deepEqual([ended.status, (await ended.json()).code], [409, 'SESSION_ALREADY_ENDED']);
+  const missing = await fetch(`${base}/api/sessions/999`);
+  assert.deepEqual([missing.status, (await missing.json()).code], [404, 'SESSION_NOT_FOUND']);
+  assert.equal((await post('/api/sessions/999/end')).status, 404);
+
+  // Notifications turned off
+  assert.equal((await call('DELETE', '/api/push/subscribe', { token })).status, 204);
+  assert.equal((await call('DELETE', '/api/push/subscribe', { token })).status, 204);
+  assert.deepEqual(app.db.pushTokens(), []);
   const list = await (await fetch(`${base}/api/sessions`)).json();
   assert.equal(list.length, 1);
   assert.equal(list[0].tip, report.tip);

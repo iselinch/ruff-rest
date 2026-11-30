@@ -33,6 +33,7 @@ export class Sessions extends EventEmitter {
     if (this.active) {
       const err = new Error('A session is already running');
       err.status = 409;
+      err.code = 'SESSION_ALREADY_RUNNING';
       err.sessionId = this.active.id;
       throw err;
     }
@@ -49,6 +50,7 @@ export class Sessions extends EventEmitter {
       const existing = this.db.getSession(id);
       const err = new Error(existing ? 'That session has already ended' : 'No such session');
       err.status = existing ? 409 : 404;
+      err.code = existing ? 'SESSION_ALREADY_ENDED' : 'SESSION_NOT_FOUND';
       throw err;
     }
     const endedAt = this.now();
