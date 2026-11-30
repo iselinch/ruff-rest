@@ -1,0 +1,170 @@
+import EventSource from "react-native-sse";
+
+import type * as Api from "@/api";
+
+jest.mock("react-native-sse");
+
+/** api.ts reads its address when it is loaded. */
+function load(url: string): typeof Api {
+  process.env.EXPO_PUBLIC_API_URL = url;
+  let api: typeof Api | undefined;
+  jest.isolateModules(() => {
+    api = require("@/api");
+  });
+  return api!;
+}
+
+const answer = (body: unknown, status = 200) =>
+  Promise.resolve({ ok: status < 400, status, json: async () => body } as Response);
+
+const NOW = new Date(2026, 10, 30, 18, 0).getTime();
+const PI = "https://pi.example";
+const fetchMock = jest.fn();
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  global.fetch = fetchMock;
+});
+
+test("without an address everything is sample and nothing is fetched", async () => {
+  const api = load("");
+  expect(api.hasUrl()).toBe(false);
+  expect((await api.getLastSession(NOW)).source).toBe("sample");
+  expect((await api.getRange("4w", NOW)).source).toBe("sample");
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test("the Pi out of reach gives the sample", async () => {
+  fetchMock.mockRejectedValue(new Error("no contact"));
+  expect((await load(PI).getToday(NOW)).source).toBe("sample");
+});
+
+test("a Pi with no ended sessions gives the sample", async () => {
+  fetchMock.mockReturnValue(answer([]));
+  expect((await load(PI).getLastSession(NOW)).source).toBe("sample");
+});
+
+test("a session on the Pi is live, with its timeline, and a trailing slash is fine", async () => {
+  const session = {
+    id: 3,
+    startedAt: NOW - 600_000,
+    endedAt: NOW - 480_000,
+    durationSeconds: 120,
+    settleSeconds: null,
+    restlessSeconds: 30,
+    longestCalmSeconds: 60,
+    offlineSeconds: 0,
+    tip: "same",
+    tipReason: "Reason.",
+  };
+  const timeline = [{ minuteStart: NOW - 600_000, restlessSeconds: 30, dataSeconds: 60 }];
+  fetchMock.mockImplementation((url: string) =>
+    answer(url.endsWith("/3") ? { ...session, timeline } : [session]),
+  );
+  const last = await load(`${PI}/`).getLastSession(NOW);
+  expect(last.source).toBe("live");
+  expect(last.segments.map((s) => s.state)).toEqual(["restless", "resting"]);
+  expect(fetchMock.mock.calls[0][0]).toBe(`${PI}/api/sessions`);
+});
+
+test("starting while one runs uses the running session", async () => {
+  fetchMock.mockReturnValue(answer({ error: "already running", sessionId: 12 }, 409));
+  expect(await load(PI).startSession()).toBe(12);
+});
+
+test("ending one that has already ended is not an error", async () => {
+  fetchMock.mockReturnValue(answer({ error: "already ended" }, 409));
+  expect(await load(PI).endSession(12)).toBeNull();
+});
+
+test("a Pi error while ending is an error, so the stop is tried again", async () => {
+  fetchMock.mockReturnValue(answer({ error: "oops" }, 500));
+  await expect(load(PI).endSession(12)).rejects.toThrow("500");
+});
+
+describe("the live stream", () => {
+  const Stream = jest.requireMock("react-native-sse").default as jest.MockedClass<
+    typeof EventSource
+  >;
+  const listener = { onOpen: jest.fn(), onClose: jest.fn(), onSnapshot: jest.fn() };
+  let stop: () => void;
+
+  /** Sends an event on the newest connection. */
+  const send = (name: string, event: unknown = {}) => {
+    const { mock } = Stream.mock.instances.at(-1)!.addEventListener as jest.Mock;
+    mock.calls.find(([event]) => event === name)![1](event);
+  };
+  const snapshot = (online: boolean) => send("state", { data: JSON.stringify({ online }) });
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.clearAllMocks();
+    let api: typeof Api | undefined;
+    process.env.EXPO_PUBLIC_API_URL = PI;
+    jest.isolateModules(() => {
+      jest.doMock("react-native-sse", () => ({ __esModule: true, default: Stream }));
+      api = require("@/api");
+    });
+    stop = api!.subscribeLive(listener);
+  });
+
+  afterEach(() => {
+    stop();
+    jest.useRealTimers();
+  });
+
+  test("a network error is tried again, for as long as it takes", () => {
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      expect(Stream).toHaveBeenCalledTimes(attempt);
+      send("error");
+      jest.advanceTimersByTime(3_000);
+    }
+    send("open");
+    snapshot(true);
+    expect(listener.onSnapshot).toHaveBeenCalledWith({ online: true });
+  });
+
+  test("several errors on one connection give one new connection, and the old one is closed", () => {
+    const first = Stream.mock.instances[0];
+    send("error");
+    send("error");
+    jest.advanceTimersByTime(3_500);
+    expect(Stream).toHaveBeenCalledTimes(2);
+    expect(first.close).toHaveBeenCalledTimes(1);
+  });
+
+  test("silence from an online harness is a lost connection", () => {
+    snapshot(true);
+    jest.advanceTimersByTime(9_000);
+    expect(Stream).toHaveBeenCalledTimes(1);
+    jest.advanceTimersByTime(2_000);
+    expect(Stream).toHaveBeenCalledTimes(2);
+    expect(listener.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  test("a connection that never answers is given up", () => {
+    jest.advanceTimersByTime(11_000);
+    expect(Stream).toHaveBeenCalledTimes(2);
+  });
+
+  test("silence from an offline harness is normal, but is checked now and then", () => {
+    snapshot(false);
+    jest.advanceTimersByTime(25_000);
+    expect(Stream).toHaveBeenCalledTimes(1);
+    jest.advanceTimersByTime(10_000);
+    expect(Stream).toHaveBeenCalledTimes(2);
+    expect(listener.onClose).not.toHaveBeenCalled();
+  });
+
+  test("a cut-off message is skipped", () => {
+    send("state", { data: "{cut off" });
+    expect(listener.onSnapshot).not.toHaveBeenCalled();
+  });
+
+  test("stopping also stops a waiting retry", () => {
+    send("error");
+    stop();
+    jest.advanceTimersByTime(60_000);
+    expect(Stream).toHaveBeenCalledTimes(1);
+  });
+});
