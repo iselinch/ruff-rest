@@ -9,6 +9,8 @@ import type { Segment } from "../types";
 const WIDTH = 324;
 const HEIGHT = 210;
 const BOX: Box = { left: 12, width: 296, top: 34, bottom: 168 };
+/** Half the widest time label, so that none is cut off at the sides. */
+const EDGE = 30;
 const PILL = { width: 50, height: 17 };
 
 interface Props {
@@ -103,7 +105,7 @@ export function StairGraph({ segments, start, end, settledAt, exactTimes }: Prop
         {axisTicks(start, end).map(({ t, label }) => (
           <SvgText
             key={t}
-            x={Math.min(Math.max(x(t), 24), WIDTH - 24)}
+            x={Math.min(Math.max(x(t), EDGE), WIDTH - EDGE)}
             y={BOX.bottom + 30}
             textAnchor="middle"
             fontFamily={fonts.regular}
