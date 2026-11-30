@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Puppy live view</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Puppy live view</h1>
+      <p id="device" class="device unknown"><span class="dot"></span><span id="device-text">Waiting for the harness…</span></p>
+    </header>
+
+    <section id="state-card" class="card state unknown" aria-live="polite">
+      <p class="label">Right now</p>
+      <p id="state" class="state-word">No data yet</p>
+      <p id="state-note" class="note">Turn on the harness unit, or run the simulator.</p>
+    </section>
+
+    <section class="card">
+      <div class="row">
+        <div>
+          <p class="label">Movement</p>
+          <p class="big"><span id="activity">–</span> <small>mg</small></p>
+        </div>
+        <div>
+          <p class="label">Restless above</p>
+          <p class="big"><span id="threshold">–</span> <small>mg</small></p>
+        </div>
+        <div>
+          <p class="label">Last message</p>
+          <p class="big" id="age">–</p>
+        </div>
+      </div>
+      <canvas id="chart" height="160" aria-label="Movement over the last few minutes"></canvas>
+      <p class="note">Last 5 minutes. The dashed line is the restless threshold.</p>
+    </section>
+
+    <p class="disclaimer">This shows movement only. It cannot tell how the puppy feels.</p>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
