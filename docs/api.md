@@ -1,0 +1,320 @@
+# Pi API: what the phone app talks to
+
+The React Native app in `mobile/` gets everything from the Node.js app on the Raspberry Pi through this
+API. The app only shows what the API returns: it never works out resting/restless, settling or tips itself.
+
+Change this file first, and tell the group, before changing an endpoint or a field.
+
+**Status** column: ✅ already works in the Pi backend (`app/`), 🔨 still to build.
+
+## Basics
+
+| | |
+|---|---|
+| Base URL | `EXPO_PUBLIC_API_URL` from `mobile/.env`, e.g. `https://your-tunnel.example.com`. All paths start with `/api` |
+| Format | JSON in and out (`Content-Type: application/json`) |
+| Times | Milliseconds since 1970, UTC (`Date.now()` style). Format them on the phone in local time |
+| Durations | Whole seconds, in fields ending in `Seconds` (`plannedMinutes` is the one field in minutes) |
+| Activity | Milli-g (mg), one decimal |
+| Login | None in the prototype (see [Limitations](#limitations)) |
+
+Put every call in `mobile/src/api.ts`, so screens never build URLs themselves.
+
+## Endpoints
+
+| Method and path | Status | Used by | Purpose |
+|---|---|---|---|
+| `GET /api/health` | 🔨 | Home, Settings | Is the Pi reachable? |
+| `GET /api/state` | ✅ | Home, While away (fallback) | Current snapshot + last 5 min of activity |
+| `GET /api/live` | ✅ | While away, Home | Server-Sent Events: a new snapshot on every change (about once a second) |
+| `POST /api/sessions/start` | ✅ | Home ("Leaving now") | Start a training session |
+| `POST /api/sessions/:id/end` | ✅ | While away ("I'm home") | End it; returns the report and tip |
+| `GET /api/sessions` | ✅ | History | Past sessions, newest first |
+| `GET /api/sessions/:id` | ✅ | Report | One session with its per-minute timeline |
+| `GET /api/rules` | ✅ | Report (small print), exam demo | The current placeholder thresholds |
+| `POST /api/push/subscribe` | 🔨 | Settings | Store this phone's Expo push token |
+| `DELETE /api/push/subscribe` | 🔨 | Settings | Remove it (notifications turned off) |
+
+---
+
+### `GET /api/health` 🔨
+
+```json
+{ "ok": true, "time": 1795443706183 }
+```
+
+### `GET /api/state` ✅
+
+Returns a **Snapshot** (below) plus `history`: one point per second for the last 5 minutes, oldest first,
+for a small activity chart.
+
+```json
+{
+  "online": true,
+  "device": "collar-1",
+  "source": "esp32",
+  "lastMessageAt": 1795443706183,
+  "state": "resting",
+  "activity": 3.4,
+  "warmingUp": false,
+  "deviceTime": 1795443705900,
+  "thresholdMg": 60,
+  "messages": 5321,
+  "rejected": 0,
+  "session": null,
+  "lastSession": { "id": 11, "endedAt": 1795440000000, "tip": "longer", "tipReason": "…", "...": "same fields as a Session" },
+  "history": [
+    { "t": 1795443406183, "activity": 2.1, "state": "resting" },
+    { "t": 1795443407183, "activity": 75.3, "state": "restless" }
+  ]
+}
+```
+
+### Snapshot fields
+
+| Field | Type | Meaning |
+|---|---|---|
+| `online` | boolean | `false` when the harness has sent nothing for 10 s. Show "Harness offline" |
+| `state` | `"resting"` \| `"restless"` \| `"unknown"` | Current state. `"unknown"` while offline or before the first message |
+| `activity` | number \| null | Activity in mg (std dev of total acceleration over 2 s) |
+| `warmingUp` | boolean | `true` for the first 2 s after (re)connecting; the state is not reliable yet |
+| `lastMessageAt` | ms \| null | When the Pi last heard from the harness |
+| `session` | LiveSession \| null | The running session, or `null` when the owner is home |
+| `lastSession` | Session \| null | The most recent ended session, for "last tip" on Home |
+| `device`, `source`, `deviceTime`, `thresholdMg`, `messages`, `rejected` | | Debug info. Fine to ignore in the app |
+
+### LiveSession (`snapshot.session`)
+
+What the While away screen shows.
+
+```json
+{
+  "id": 12,
+  "plannedMinutes": 20,
+  "startedAt": 1795443000000,
+  "elapsedSeconds": 706,
+  "settled": true,
+  "restlessEpisodes": 2,
+  "lastRestlessAt": 1795443300000,
+  "restlessRunSeconds": 0,
+  "alerts": 0
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `plannedMinutes` | What the owner planned, or `null` |
+| `elapsedSeconds` | Time since "Leaving now". The app may also count up locally between updates from `startedAt` |
+| `settled` | `true` once the puppy has had one calm stretch of at least M minutes (placeholder: 3) |
+| `restlessEpisodes` | Restless spells of at least N seconds in a row (placeholder: 10 s) |
+| `lastRestlessAt` | When the last restless spell was seen, or `null` |
+| `restlessRunSeconds` | How long the current restless stretch has lasted, `0` if not restless now |
+| `alerts` | Alerts sent so far this session |
+
+### `GET /api/live` ✅ (Server-Sent Events)
+
+React Native has no built-in `EventSource`. Use `react-native-sse` (`npx expo install react-native-sse`),
+which has the same API.
+
+- Event name `state`, data = a Snapshot as JSON. The **first** event also has `history`.
+- A comment line `: ping` every 15 s keeps the tunnel open. Ignore it.
+- Updates come about once a second while the harness sends data, and whenever a session starts or ends.
+- If the connection drops, reconnect after a few seconds. Close it when the screen is left or the app goes
+  to the background, and fetch `GET /api/state` when it comes back.
+
+```ts
+import EventSource from 'react-native-sse';
+const es = new EventSource<'state'>(`${API_URL}/api/live`);
+es.addEventListener('state', (e) => setSnapshot(JSON.parse(e.data!)));
+// cleanup: es.removeAllEventListeners(); es.close();
+```
+
+If SSE gives trouble on a phone, polling `GET /api/state` every 2 s is an acceptable fallback.
+
+### `POST /api/sessions/start` ✅
+
+Body (optional): `{ "plannedMinutes": 20 }`, a whole number from 1 to 1440.
+
+`201 Created` with the new **Session** (all report fields `null` until it ends):
+
+```json
+{
+  "id": 12, "startedAt": 1795443000000, "endedAt": null, "plannedMinutes": 20, "durationSeconds": null,
+  "settleSeconds": null, "restlessEpisodes": null, "restlessSeconds": null, "longestCalmSeconds": null,
+  "offlineSeconds": null, "alertSentAt": null, "alertCount": null, "tip": null, "tipReason": null
+}
+```
+
+Errors: `409 SESSION_ALREADY_RUNNING` (body includes `sessionId`, so the app can jump to While away),
+`400 INVALID_PLANNED_MINUTES`.
+
+Only one session can run at a time. If the Pi restarts during a session, the session carries on.
+
+### `POST /api/sessions/:id/end` ✅
+
+No body. `200` with the finished **Report** (a Session with every field filled, plus `timeline`), see below.
+
+Errors: `404 SESSION_NOT_FOUND`, `409 SESSION_ALREADY_ENDED`.
+
+### `GET /api/sessions` ✅
+
+`200` with an array of **Session**, newest first, at most 100. A running session is included with
+`endedAt: null`.
+
+### `GET /api/sessions/:id` ✅
+
+`200` with a **Report**. Error: `404 SESSION_NOT_FOUND`.
+
+```json
+{
+  "id": 11,
+  "startedAt": 1795438800000,
+  "endedAt": 1795440000000,
+  "active": false,
+  "plannedMinutes": 20,
+  "durationSeconds": 1200,
+  "settleSeconds": 140,
+  "restlessEpisodes": 2,
+  "restlessSeconds": 65,
+  "longestCalmSeconds": 840,
+  "offlineSeconds": 12,
+  "alertSentAt": null,
+  "alertCount": 0,
+  "tip": "longer",
+  "tipReason": "The puppy settled quickly and stayed mostly calm, so you could try a little longer next time.",
+  "timeline": [
+    { "minuteStart": 1795438800000, "meanActivity": 48.2, "restlessSeconds": 25, "dataSeconds": 60 },
+    { "minuteStart": 1795438860000, "meanActivity": 3.1, "restlessSeconds": 0, "dataSeconds": 60 }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `active` | `true` while the session is still running (only on this endpoint) |
+| `durationSeconds` | From "Leaving now" to "I'm home" |
+| `settleSeconds` | Time until the first calm stretch of M minutes began. `null` = did not settle |
+| `restlessEpisodes`, `restlessSeconds` | Restless spells and total restless time |
+| `longestCalmSeconds` | Longest unbroken calm stretch |
+| `offlineSeconds` | Time with no data from the harness. Show it: silence is not the same as calm |
+| `alertCount`, `alertSentAt` | Alerts sent, and when the first one was sent (`null` if none) |
+| `tip` | `"longer"` \| `"same"` \| `"shorter"` \| `"unknown"` (too little data for a suggestion) |
+| `tipReason` | One sentence to show under the tip, exactly as returned |
+| `timeline` | One entry per minute, oldest first, for the calm/restless timeline. `restlessSeconds / dataSeconds` is the share of that minute spent restless. A minute with no data is missing |
+
+Always show "This is a suggestion, not a diagnosis." near the tip. The owner decides.
+
+### `GET /api/rules` ✅
+
+The current thresholds. **All are placeholders** until they have a source.
+
+```json
+{
+  "episodeMinSeconds": 10, "settleCalmSeconds": 180, "alertAfterSeconds": 300, "alertCooldownSeconds": 600,
+  "longerMaxSettleSeconds": 300, "longerMaxRestlessShare": 0.1, "shorterMinRestlessShare": 0.5, "minDataShare": 0.5
+}
+```
+
+### `POST /api/push/subscribe` 🔨
+
+Called after the owner taps "Enable notifications" and the app has an Expo push token
+(see the expo-push skill).
+
+```json
+{ "token": "ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]", "platform": "android" }
+```
+
+`201` the first time, `200` if the token was already stored (never stored twice):
+`{ "token": "ExponentPushToken[…]", "createdAt": 1795443706183 }`.
+Error: `400 INVALID_PUSH_TOKEN` if it is not an Expo push token. `platform` is `"android"` or `"ios"`.
+
+### `DELETE /api/push/subscribe` 🔨
+
+Body `{ "token": "ExponentPushToken[…]" }`. `204 No Content`, also if the token was not stored.
+
+## Push notifications the Pi sends 🔨
+
+Sent through `expo-server-sdk` to every stored token. The `data` part tells the app where to go when the
+notification is tapped.
+
+| When | Title | Body | `data` |
+|---|---|---|---|
+| Restless for K minutes in a row (placeholder 5), then a 10 min cooldown | Restless for 5 minutes | Tap to see the live view. | `{ "type": "restless_alert", "sessionId": 12 }` |
+| Harness offline during a session (optional, if time allows) | Harness offline | No data from the harness for 1 minute. | `{ "type": "device_offline", "sessionId": 12 }` |
+
+Tapping either one opens While away for that session (or its Report if it has ended).
+Notification text describes restlessness or the harness, never feelings.
+
+## Errors
+
+Every error has the same shape, with a fixed `code` the app can check and a `message` for logs:
+
+```json
+{ "error": "A session is already running", "code": "SESSION_ALREADY_RUNNING", "sessionId": 12 }
+```
+
+| Status | `code` | When |
+|---|---|---|
+| 400 | `INVALID_PLANNED_MINUTES` | `plannedMinutes` is not a whole number from 1 to 1440 |
+| 400 | `INVALID_PUSH_TOKEN` | Token missing or not an Expo push token |
+| 404 | `SESSION_NOT_FOUND` | No session with that id |
+| 404 | `NOT_FOUND` | Unknown path |
+| 409 | `SESSION_ALREADY_RUNNING` | "Leaving now" while a session runs. Includes `sessionId` |
+| 409 | `SESSION_ALREADY_ENDED` | "I'm home" on a session that has ended |
+| 500 | `SERVER_ERROR` | Bug on the Pi. Show "Something went wrong, try again" |
+
+Show `message` only in logs. The app writes its own friendly text per `code`.
+A network error (no response at all) means the Pi or the tunnel is down: show "Can't reach the harness hub".
+(The prototype already sends `error` and `sessionId`; `code` is 🔨.)
+
+## TypeScript types for `mobile/src/api.ts`
+
+```ts
+export type LiveStateName = 'resting' | 'restless' | 'unknown';
+export type Tip = 'longer' | 'same' | 'shorter' | 'unknown';
+
+export interface HistoryPoint { t: number; activity: number; state: Exclude<LiveStateName, 'unknown'>; }
+
+export interface LiveSession {
+  id: number; plannedMinutes: number | null; startedAt: number; elapsedSeconds: number;
+  settled: boolean; restlessEpisodes: number; lastRestlessAt: number | null;
+  restlessRunSeconds: number; alerts: number;
+}
+
+export interface Session {
+  id: number; startedAt: number; endedAt: number | null; plannedMinutes: number | null;
+  durationSeconds: number | null; settleSeconds: number | null; restlessEpisodes: number | null;
+  restlessSeconds: number | null; longestCalmSeconds: number | null; offlineSeconds: number | null;
+  alertSentAt: number | null; alertCount: number | null; tip: Tip | null; tipReason: string | null;
+}
+
+export interface MinuteSummary { minuteStart: number; meanActivity: number; restlessSeconds: number; dataSeconds: number; }
+export interface Report extends Session { active: boolean; timeline: MinuteSummary[]; }
+
+export interface Snapshot {
+  online: boolean; state: LiveStateName; activity: number | null; warmingUp: boolean;
+  lastMessageAt: number | null; session: LiveSession | null; lastSession: Session | null;
+  device: string | null; source: string | null; deviceTime: number | null;
+  thresholdMg: number; messages: number; rejected: number;
+  history?: HistoryPoint[]; // only from GET /api/state and the first SSE event
+}
+
+export interface ApiError { error: string; code: string; sessionId?: number; }
+
+export type PushData =
+  | { type: 'restless_alert'; sessionId: number }
+  | { type: 'device_offline'; sessionId: number };
+```
+
+## Working on the app before the Pi is ready
+
+Use the example responses above as mock data in `mobile/src/api.ts` (or a `mocks/` folder), so screens can
+be built and tested without the Pi. Switch to the real API by setting `EXPO_PUBLIC_API_URL`.
+
+## Limitations
+
+- No login: anyone who knows the tunnel address can read the state and start or end sessions. Fine for a
+  prototype with one dog and no personal data; a real product needs accounts. `EXPO_PUBLIC_*` values are
+  readable by anyone with the app, so a shared secret there would not help.
+- One harness and one owner: no `device` or user parameter on any endpoint.
+- Thresholds and tip rules are placeholders until they have a cited source.

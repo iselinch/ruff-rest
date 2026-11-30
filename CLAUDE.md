@@ -9,7 +9,7 @@ Background: docs/HANDOFF.md. Exhibition and oral exam: 8 December 2026.
 - mobile/    Expo app (React Native, TypeScript, expo-router). Screens in mobile/app/, shared code in mobile/src/.
 - firmware/  Arduino sketch. Secrets in arduino_secrets.h (gitignored).
 - tools/     test page (simulated data), replay tool.
-- docs/      HANDOFF.md, mqtt-contract.md, claude-code-setup.md (what each Claude file does), decisions/.
+- docs/      HANDOFF.md, mqtt-contract.md, api.md (Pi API for the app), claude-code-setup.md (what each Claude file does), decisions/.
 - archive/   old micro:bit spike. Reference only — do not modify.
 
 ## Commands
