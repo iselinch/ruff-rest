@@ -8,6 +8,8 @@ import { Screen } from "@/components/Screen";
 import { colors, fonts, text } from "@/theme";
 import { useLoaded } from "@/useLoaded";
 
+export { ScreenError as ErrorBoundary } from "@/components/ScreenError";
+
 /** Edit and the notification choices are drawn but do nothing yet. */
 export default function Profile() {
   const dog = useLoaded(getDog);

@@ -3,6 +3,8 @@ import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { colors, fonts } from "@/theme";
 
+export { ScreenError as ErrorBoundary } from "@/components/ScreenError";
+
 /** For show only: there are no accounts, both buttons go to Home. */
 export default function Start() {
   const router = useRouter();

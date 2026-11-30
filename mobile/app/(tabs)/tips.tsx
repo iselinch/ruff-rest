@@ -8,6 +8,8 @@ import { date, weekdayTime } from "@/format";
 import { colors, text } from "@/theme";
 import { useLoaded } from "@/useLoaded";
 
+export { ScreenError as ErrorBoundary } from "@/components/ScreenError";
+
 /** The tab is called Tips in the Figma and leads to the notifications. */
 export default function Tips() {
   const notifications = useLoaded(getNotifications) ?? [];

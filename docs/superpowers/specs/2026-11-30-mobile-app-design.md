@@ -183,3 +183,5 @@ nothing), so more becomes live. Where this section differs from the text above, 
   a connection to a local address times out and the dot turns red. The HTTPS tunnel is not a local address. Scanning
   the QR code on the same Wi-Fi, or pointing the app at a laptop or Pi by its local address, needs it allowed for Expo Go.
 - **`react-native-sse` does not retry after a network error.** `src/api.ts` does the retrying instead. Keep it that way.
+- **Safety net.** Every route exports `ScreenError` as its error screen: a screen that breaks shows "Try again" and the
+  other tabs keep working. An answer from the Pi that is not JSON counts as no contact.

@@ -82,6 +82,31 @@ test("a Pi error while ending is an error, so the stop is tried again", async ()
   await expect(load(PI).endSession(12)).rejects.toThrow("500");
 });
 
+test("a web page instead of an answer (tunnel down) is no contact, not an empty answer", async () => {
+  const page = {
+    ok: true,
+    status: 200,
+    json: async () => JSON.parse("<html>"),
+  } as unknown as Response;
+  fetchMock.mockResolvedValue(page);
+  const api = load(PI);
+  await expect(api.startSession()).rejects.toThrow();
+  await expect(api.endSession(12)).rejects.toThrow();
+  expect((await api.getLastSession(NOW)).source).toBe("sample");
+});
+
+test.each([null, {}, "text", [null], [{ id: 1 }]])(
+  "an unexpected answer (%j) never throws",
+  async (body) => {
+    fetchMock.mockImplementation(() => answer(body));
+    const api = load(PI);
+    for (const load of [api.getLastSession, api.getToday]) {
+      expect((await load(NOW)).segments).toEqual(expect.any(Array));
+    }
+    expect((await api.getRange("4w", NOW)).days).toEqual(expect.any(Array));
+  },
+);
+
 describe("the live stream", () => {
   const Stream = jest.requireMock("react-native-sse").default as jest.MockedClass<
     typeof EventSource

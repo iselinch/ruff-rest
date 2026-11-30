@@ -3,6 +3,7 @@ import { userEvent } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 
 import * as api from "@/api";
+import { ScreenError } from "@/components/ScreenError";
 import {
   sampleDog,
   sampleLastSession,
@@ -11,13 +12,13 @@ import {
   sampleToday,
 } from "@/sampleData";
 
-import RootLayout from "../app/_layout";
-import TabsLayout from "../app/(tabs)/_layout";
-import Home from "../app/(tabs)/home";
-import Profile from "../app/(tabs)/profile";
-import Tips from "../app/(tabs)/tips";
-import Training from "../app/(tabs)/training";
-import Start from "../app/index";
+import RootLayout, * as RootRoute from "../app/_layout";
+import TabsLayout, * as TabsRoute from "../app/(tabs)/_layout";
+import Home, * as HomeRoute from "../app/(tabs)/home";
+import Profile, * as ProfileRoute from "../app/(tabs)/profile";
+import Tips, * as TipsRoute from "../app/(tabs)/tips";
+import Training, * as TrainingRoute from "../app/(tabs)/training";
+import Start, * as StartRoute from "../app/index";
 
 jest.mock("@/api");
 jest.mock("@expo-google-fonts/inter", () => ({ useFonts: () => [true, null] }));
@@ -92,4 +93,50 @@ test("the tab bar keeps its style", async () => {
     backgroundColor: "#FCBA71",
     flexDirection: "row",
   });
+});
+
+test("every route has the error screen", () => {
+  for (const route of [
+    RootRoute,
+    StartRoute,
+    TabsRoute,
+    HomeRoute,
+    TrainingRoute,
+    ProfileRoute,
+    TipsRoute,
+  ]) {
+    expect(route.ErrorBoundary).toBe(ScreenError);
+  }
+});
+
+test("a screen that breaks shows a retry, and the other tabs keep working", async () => {
+  const errors = jest.spyOn(console, "error").mockImplementation(() => {});
+  jest.useFakeTimers();
+  const user = userEvent.setup();
+  let broken = true;
+  const Breaks = () => {
+    if (broken) throw new Error("boom");
+    return <Profile />;
+  };
+  const app = {
+    _layout: RootLayout,
+    "(tabs)/_layout": TabsLayout,
+    "(tabs)/home": Home,
+    "(tabs)/training": Training,
+    "(tabs)/profile": { default: Breaks, ErrorBoundary: ScreenError },
+    "(tabs)/tips": Tips,
+  };
+  await renderRouter(app, { initialUrl: "/profile" });
+  await act(async () => {});
+  expect(screen.getByText("Something went wrong")).toBeOnTheScreen();
+
+  await user.press(screen.getByRole("tab", { name: "Tips" }));
+  expect(await screen.findByText("Marta has calmed down")).toBeOnTheScreen();
+
+  broken = false;
+  await user.press(screen.getByRole("tab", { name: "Profile" }));
+  await user.press(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByText("Marta Fure")).toBeOnTheScreen();
+  jest.useRealTimers();
+  errors.mockRestore();
 });

@@ -14,6 +14,8 @@ import { useEffect } from "react";
 import { LiveProvider } from "@/LiveContext";
 import { SessionProvider } from "@/SessionContext";
 
+export { ScreenError as ErrorBoundary } from "@/components/ScreenError";
+
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {

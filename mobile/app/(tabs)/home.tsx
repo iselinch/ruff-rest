@@ -13,6 +13,8 @@ import { useSession } from "@/SessionContext";
 import { useLoaded } from "@/useLoaded";
 import { calmHeadline, sessionMessage, span } from "@/words";
 
+export { ScreenError as ErrorBoundary } from "@/components/ScreenError";
+
 export default function Home() {
   const router = useRouter();
   const { dot, now } = useLive();

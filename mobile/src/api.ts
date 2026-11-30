@@ -46,9 +46,11 @@ async function request<T>(path: string, method: "GET" | "POST" = "GET"): Promise
   const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
   try {
     const response = await fetch(`${BASE}${path}`, { method, signal: abort.signal });
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw new ApiError(response.status, body);
-    return body as T;
+    if (!response.ok) {
+      throw new ApiError(response.status, await response.json().catch(() => ({})));
+    }
+    // Throws when it is not JSON, such as the web page of a tunnel that is down.
+    return (await response.json()) as T;
   } finally {
     clearTimeout(timer);
   }

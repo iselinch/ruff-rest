@@ -5,6 +5,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TabButton } from "@/components/TabButton";
 import { colors } from "@/theme";
 
+export { ScreenError as ErrorBoundary } from "@/components/ScreenError";
+
 export default function TabsLayout() {
   const { bottom } = useSafeAreaInsets();
   return (
