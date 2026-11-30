@@ -3,42 +3,96 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Puppy live view</title>
+  <title>Puppy alone time</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main>
     <header>
-      <h1>Puppy live view</h1>
+      <a href="#/" class="brand">Puppy alone time</a>
       <p id="device" class="device unknown"><span class="dot"></span><span id="device-text">Waiting for the harness…</span></p>
     </header>
 
-    <section id="state-card" class="card state unknown" aria-live="polite">
-      <p class="label">Right now</p>
-      <p id="state" class="state-word">No data yet</p>
-      <p id="state-note" class="note">Turn on the harness unit, or run the simulator.</p>
-    </section>
-
-    <section class="card">
-      <div class="row">
-        <div>
-          <p class="label">Movement</p>
-          <p class="big"><span id="activity">–</span> <small>mg</small></p>
-        </div>
-        <div>
-          <p class="label">Restless above</p>
-          <p class="big"><span id="threshold">–</span> <small>mg</small></p>
-        </div>
-        <div>
-          <p class="label">Last message</p>
-          <p class="big" id="age">–</p>
-        </div>
+    <!-- Home -->
+    <section id="view-home" class="view" hidden>
+      <div class="card state unknown" data-state-card>
+        <p class="label">Right now</p>
+        <p class="state-word" data-state-word>No data yet</p>
+        <p class="note" data-state-note>Turn on the harness unit, or run the simulator.</p>
       </div>
-      <canvas id="chart" height="160" aria-label="Movement over the last few minutes"></canvas>
-      <p class="note">Last 5 minutes. The dashed line is the restless threshold.</p>
+      <div class="card">
+        <label for="planned" class="label">How long will you be away? (optional)</label>
+        <select id="planned">
+          <option value="">Not sure</option>
+          <option value="2">2 minutes</option>
+          <option value="5">5 minutes</option>
+          <option value="10">10 minutes</option>
+          <option value="15">15 minutes</option>
+          <option value="20">20 minutes</option>
+          <option value="30">30 minutes</option>
+          <option value="45">45 minutes</option>
+          <option value="60">1 hour</option>
+        </select>
+        <button id="leave" class="primary">Leaving now</button>
+        <p class="note" id="leave-error" role="alert"></p>
+      </div>
+      <div class="card" id="last-tip" hidden>
+        <p class="label">Last time</p>
+        <p class="tip-line" id="last-tip-text"></p>
+        <p class="note"><a id="last-tip-link" href="#">See that report</a> · <a href="#/history">All sessions</a></p>
+      </div>
+      <p class="center note" id="history-link"><a href="#/history">All sessions</a></p>
     </section>
 
-    <p class="disclaimer">This shows movement only. It cannot tell how the puppy feels.</p>
+    <!-- While away -->
+    <section id="view-away" class="view" hidden>
+      <div class="banner" id="alert-banner" hidden>
+        The puppy has been restless for a long stretch. You may want to come home earlier.
+      </div>
+      <div class="card state unknown" data-state-card>
+        <p class="label">Right now</p>
+        <p class="state-word" data-state-word>No data yet</p>
+        <p class="note" data-state-note></p>
+      </div>
+      <div class="card">
+        <div class="grid">
+          <div><p class="label">Away for</p><p class="big" id="away-for">–</p></div>
+          <div><p class="label">Last restless spell</p><p class="big" id="since-restless">–</p></div>
+          <div><p class="label">Settled</p><p class="big" id="settled">–</p></div>
+          <div><p class="label">Restless spells</p><p class="big" id="episodes">–</p></div>
+        </div>
+        <canvas id="chart" height="140" aria-label="Movement over the last few minutes"></canvas>
+        <p class="note">Movement over the last 5 minutes. Dashed line: restless above <span id="threshold">–</span> mg.</p>
+      </div>
+      <button id="home" class="primary">I'm home</button>
+      <p class="note" id="home-error" role="alert"></p>
+    </section>
+
+    <!-- Report -->
+    <section id="view-report" class="view" hidden>
+      <h1 id="report-title">Report</h1>
+      <div class="card tip" id="report-tip"></div>
+      <div class="card">
+        <dl class="facts" id="report-facts"></dl>
+      </div>
+      <div class="card">
+        <p class="label">Minute by minute</p>
+        <div class="timeline" id="report-timeline"></div>
+        <p class="note legend"><span class="sw rest"></span> calm <span class="sw restless"></span> restless <span class="sw none"></span> no data</p>
+      </div>
+      <p class="disclaimer">This is a suggestion based on movement only, not a diagnosis. You know your puppy best.</p>
+      <p class="center"><a href="#/" class="button">Done</a> <a href="#/history" class="button secondary">All sessions</a></p>
+    </section>
+
+    <!-- History -->
+    <section id="view-history" class="view" hidden>
+      <h1>All sessions</h1>
+      <ul class="history" id="history-list"></ul>
+      <p class="note" id="history-empty" hidden>No sessions yet. Press “Leaving now” the next time you go out.</p>
+      <p class="center"><a href="#/" class="button secondary">Back</a></p>
+    </section>
+
+    <p class="disclaimer" id="footer-note">This shows movement only. It cannot tell how the puppy feels.</p>
   </main>
   <script src="app.js"></script>
 </body>

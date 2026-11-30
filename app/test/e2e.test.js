@@ -5,6 +5,7 @@ import { createServer } from 'node:net';
 import Aedes from 'aedes';
 import mqtt from 'mqtt';
 import { start } from '../src/index.js';
+import { DEFAULT_RULES } from '../src/session.js';
 
 const TOPIC = 'ntnu-wot-dog/podengo-7k3q/collar/accel';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -15,7 +16,7 @@ test('MQTT message in, live state out', async (t) => {
   await new Promise((r) => broker.listen(0, r));
   const url = `mqtt://127.0.0.1:${broker.address().port}`;
 
-  const app = start({ mqttUrl: url, mqttTopic: TOPIC, port: 0, restlessThresholdMg: 60, windowSeconds: 2, offlineAfterSeconds: 10, historySeconds: 300 });
+  const app = start({ mqttUrl: url, mqttTopic: TOPIC, port: 0, restlessThresholdMg: 60, windowSeconds: 2, offlineAfterSeconds: 10, historySeconds: 300, dbFile: ':memory:', rules: { ...DEFAULT_RULES, episodeMinSeconds: 2 } });
   const ac = new AbortController();
   let pub;
   t.after(async () => {
@@ -63,6 +64,7 @@ test('MQTT message in, live state out', async (t) => {
   const states = events.map((e) => e.state);
   assert.equal(states[0], 'unknown'); // initial snapshot
   assert.deepEqual(states.slice(1), ['resting', 'resting', 'restless', 'restless', 'restless', 'resting']);
+  assert.equal(events[0].session, null);
 
   const state = await (await fetch(`${base}/api/state`)).json();
   assert.equal(state.online, true);
@@ -72,5 +74,29 @@ test('MQTT message in, live state out', async (t) => {
   assert.equal(state.history.length, 6);
 
   const page = await fetch(base + '/');
-  assert.match(await page.text(), /Puppy live view/);
+  assert.match(await page.text(), /<title>Puppy/);
+
+  // A session over the API: leave, the dog moves, come home
+  const post = (path, body) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) });
+  assert.equal((await post('/api/sessions/start', { plannedMinutes: 'ten' })).status, 400);
+  const startRes = await post('/api/sessions/start', { plannedMinutes: 10 });
+  assert.equal(startRes.status, 201);
+  const session = await startRes.json();
+  assert.equal((await post('/api/sessions/start')).status, 409);
+  send(moving); await wait(100); send(moving); await wait(100); send(moving); await wait(100); send(still); await wait(200);
+  const during = await (await fetch(`${base}/api/state`)).json();
+  assert.equal(during.session.id, session.id);
+  assert.equal(during.session.restlessEpisodes, 1);
+  const endRes = await post(`/api/sessions/${session.id}/end`);
+  assert.equal(endRes.status, 200);
+  const report = await endRes.json();
+  assert.equal(report.restlessEpisodes, 1);
+  assert.equal(report.restlessSeconds, 4); // the window still holds movement for one second after it stops
+  assert.ok(['longer', 'same', 'shorter', 'unknown'].includes(report.tip));
+  assert.equal(report.timeline.length >= 1, true);
+  assert.equal((await post(`/api/sessions/${session.id}/end`)).status, 409);
+  assert.equal((await fetch(`${base}/api/sessions/999`)).status, 404);
+  const list = await (await fetch(`${base}/api/sessions`)).json();
+  assert.equal(list.length, 1);
+  assert.equal(list[0].tip, report.tip);
 });

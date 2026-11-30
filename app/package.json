@@ -1,16 +1,18 @@
 {
   "name": "wot-dog-pi-app",
-  "version": "0.1.0",
-  "description": "Raspberry Pi app for the puppy home-alone harness: MQTT subscriber, resting/restless classifier and live view",
+  "version": "0.2.0",
+  "description": "Raspberry Pi app for the puppy home-alone harness: MQTT, classifier, sessions, reports and live view",
   "private": true,
   "type": "module",
   "main": "src/index.js",
-  "engines": { "node": ">=20.12" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
-    "start": "node src/index.js",
+    "start": "node --disable-warning=ExperimentalWarning src/index.js",
     "simulate": "node scripts/simulate.js",
     "broker": "node scripts/local-broker.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
   },
   "dependencies": {
     "express": "^5.1.0",

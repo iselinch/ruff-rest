@@ -21,4 +21,16 @@ export const config = {
   offlineAfterSeconds: num('OFFLINE_AFTER_SECONDS', 10),
   // How much history the live page gets when it first connects
   historySeconds: num('HISTORY_SECONDS', 300),
+  dbFile: process.env.DB_FILE ?? 'data/puppy.db',
+  // Session rules (HANDOFF 6.2.3). PLACEHOLDERS until they come from a cited source.
+  rules: {
+    episodeMinSeconds: num('EPISODE_MIN_SECONDS', 10), // N
+    settleCalmSeconds: num('SETTLE_CALM_SECONDS', 180), // M
+    alertAfterSeconds: num('ALERT_AFTER_SECONDS', 300), // K
+    alertCooldownSeconds: num('ALERT_COOLDOWN_SECONDS', 600),
+    longerMaxSettleSeconds: num('TIP_LONGER_MAX_SETTLE_SECONDS', 300),
+    longerMaxRestlessShare: num('TIP_LONGER_MAX_RESTLESS_SHARE', 0.1),
+    shorterMinRestlessShare: num('TIP_SHORTER_MIN_RESTLESS_SHARE', 0.5),
+    minDataShare: num('TIP_MIN_DATA_SHARE', 0.5),
+  },
 };

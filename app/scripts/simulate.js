@@ -3,7 +3,8 @@
 //
 //   npm run simulate                                   # to HiveMQ, the real collar topic
 //   npm run simulate -- --broker mqtt://localhost:1883 # to a local broker (npm run broker)
-//   npm run simulate -- --pattern rest                 # rest | restless | alternate
+//   npm run simulate -- --pattern rest                 # rest | restless | alternate | settle
+//   npm run simulate -- --pattern settle --restless 60 # restless for 60 s, then rests for good
 //   npm run simulate -- --rest 60 --restless 20        # seconds per phase for 'alternate'
 //
 // Note: anything published to the public broker on the real topic is seen by the Pi app too.
@@ -41,6 +42,7 @@ let second = 0;
 function isRestless() {
   if (args.pattern === 'rest') return false;
   if (args.pattern === 'restless') return true;
+  if (args.pattern === 'settle') return second < restlessSec;
   return second % (restSec + restlessSec) >= restSec;
 }
 
