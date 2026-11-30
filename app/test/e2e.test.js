@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:net';
-import Aedes from 'aedes';
+import * as aedesPkg from 'aedes';
 import mqtt from 'mqtt';
 import { start } from '../src/index.js';
 import { DEFAULT_RULES } from '../src/session.js';
@@ -11,7 +11,8 @@ const TOPIC = 'ntnu-wot-dog/podengo-7k3q/collar/accel';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 test('MQTT message in, live state out', async (t) => {
-  const aedes = new Aedes();
+  // aedes 1.x: Aedes.createBroker(); aedes 0.x: new Aedes()
+  const aedes = aedesPkg.Aedes?.createBroker ? await aedesPkg.Aedes.createBroker() : new aedesPkg.default();
   const broker = createServer(aedes.handle);
   await new Promise((r) => broker.listen(0, r));
   const url = `mqtt://127.0.0.1:${broker.address().port}`;
