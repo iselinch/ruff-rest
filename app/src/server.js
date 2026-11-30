@@ -1,5 +1,6 @@
 import express from 'express';
 import { fileURLToPath } from 'node:url';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { isPushToken } from './push.js';
 
 // HTTP server: serves the app page and the API (HANDOFF 6.2.6).
@@ -13,11 +14,24 @@ import { isPushToken } from './push.js';
 //   POST /api/push/subscribe     store this phone's Expo push token; body { token, platform? }
 //   DELETE /api/push/subscribe   remove it; body { token }
 // Every error is { error, code, sessionId? } (docs/api.md, "Errors").
+// Access key (docs/api.md, "Access key"): when API_KEY is set, every /api path except /api/health needs it,
+// as header X-Api-Key, as "Authorization: Bearer <key>", or as ?key= (for EventSource on the web page).
 const PLATFORMS = ['android', 'ios'];
 
 const apiError = (status, code, message) => Object.assign(new Error(message), { status, code });
 
-export function createServer({ live, sessions, rules, db, now = Date.now }) {
+const digest = (s) => createHash('sha256').update(String(s)).digest();
+export function keyFromRequest(req) {
+  const header = req.get('x-api-key');
+  if (header) return header;
+  const auth = /^Bearer\s+(.+)$/i.exec(req.get('authorization') ?? '');
+  if (auth) return auth[1].trim();
+  return typeof req.query?.key === 'string' ? req.query.key : null;
+}
+// Compares hashes, so the time taken says nothing about how much of the key was right
+export const keyMatches = (given, expected) => given != null && timingSafeEqual(digest(given), digest(expected));
+
+export function createServer({ live, sessions, rules, db, now = Date.now, apiKey = '' }) {
   const app = express();
   app.use(express.json());
   app.use(express.static(fileURLToPath(new URL('../public', import.meta.url))));
@@ -28,7 +42,15 @@ export function createServer({ live, sessions, rules, db, now = Date.now }) {
     lastSession: sessions.lastEnded(),
   });
 
+  // Open, so the app can tell "Pi unreachable" from "wrong access key"
   app.get('/api/health', (_req, res) => res.json({ ok: true, time: now() }));
+
+  if (apiKey) {
+    app.use('/api', (req, _res, next) => {
+      if (!keyMatches(keyFromRequest(req), apiKey)) throw apiError(401, 'INVALID_API_KEY', 'Missing or wrong access key');
+      next();
+    });
+  }
 
   app.get('/api/state', (_req, res) => res.json({ ...snapshot(), history: live.history }));
 

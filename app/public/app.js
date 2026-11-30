@@ -20,9 +20,44 @@ const TIP_TITLE = { longer: 'Try a little longer next time', same: 'Repeat the s
 const TIP_PILL = { longer: 'Longer', same: 'Same', shorter: 'Shorter', unknown: 'Not enough data' };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+// ---------- access key (docs/api.md, "Access key") ----------
+// Kept in this browser only. Opening the page once as ...?key=<key> also stores it.
+const store = {
+  get: () => { try { return localStorage.getItem('apiKey') ?? ''; } catch { return ''; } },
+  set: (v) => { try { localStorage.setItem('apiKey', v); } catch { /* private mode: key lasts until reload */ } },
+};
+let apiKey = store.get();
+{
+  const params = new URLSearchParams(location.search);
+  if (params.get('key')) {
+    apiKey = params.get('key');
+    store.set(apiKey);
+    window.history.replaceState(null, '', location.pathname + location.hash); // keep the key out of the address bar
+  }
+}
+
+function askForKey(wrong) {
+  $('key-card').hidden = false;
+  $('device-text').textContent = 'The Pi needs its access key';
+  $('key-error').textContent = wrong ? 'That access key did not work. Check it and try again.' : '';
+  $('key-input').focus();
+}
+
+$('key-card').addEventListener('submit', (e) => {
+  e.preventDefault();
+  apiKey = $('key-input').value.trim();
+  store.set(apiKey);
+  $('key-card').hidden = true;
+  $('key-input').value = '';
+  connect();
+  route();
+});
+
 async function api(path, options = {}) {
-  const res = await fetch('api/' + path, { headers: { 'Content-Type': 'application/json' }, ...options });
+  const headers = { 'Content-Type': 'application/json', ...(apiKey && { 'X-Api-Key': apiKey }) };
+  const res = await fetch('api/' + path, { ...options, headers });
   const body = await res.json().catch(() => ({}));
+  if (res.status === 401) askForKey(!!apiKey);
   if (!res.ok) throw Object.assign(new Error(body.error || `HTTP ${res.status}`), { status: res.status, body });
   return body;
 }
@@ -197,8 +232,11 @@ async function loadHistory() {
 }
 
 // ---------- live stream ----------
+let es = null;
 function connect() {
-  const es = new EventSource('api/live');
+  es?.close();
+  // EventSource cannot send headers, so the key goes in the query string here
+  es = new EventSource('api/live' + (apiKey ? '?key=' + encodeURIComponent(apiKey) : ''));
   es.addEventListener('state', (e) => {
     const data = JSON.parse(e.data);
     if (data.history) history = data.history.slice();
@@ -213,7 +251,11 @@ function connect() {
     if (hadSession !== !!snap.session && (location.hash === '' || location.hash === '#/')) route();
     else renderLive();
   });
-  es.onerror = () => { $('device-text').textContent = 'Lost contact with the Pi, retrying…'; };
+  es.onerror = () => {
+    $('device-text').textContent = 'Lost contact with the Pi, retrying…';
+    // A wrong key also ends up here: ask the API why, and stop retrying if it is the key
+    api('state').catch((err) => { if (err.status === 401) es.close(); });
+  };
 }
 
 setInterval(() => { tick(); drawChart(); }, 1000);

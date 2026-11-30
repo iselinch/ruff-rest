@@ -13,6 +13,14 @@
       <p id="device" class="device unknown"><span class="dot"></span><span id="device-text">Waiting for the harness…</span></p>
     </header>
 
+    <!-- Access key (only when the Pi asks for one) -->
+    <form id="key-card" class="card" hidden>
+      <label for="key-input" class="label">Access key for this Pi</label>
+      <input id="key-input" type="password" autocomplete="off" required>
+      <button class="primary">Save key</button>
+      <p class="note" id="key-error" role="alert"></p>
+    </form>
+
     <!-- Home -->
     <section id="view-home" class="view" hidden>
       <div class="card state unknown" data-state-card>

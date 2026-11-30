@@ -104,6 +104,9 @@ end-to-end run: local broker → app → `/api/live` → register a phone, start
 | `POST /api/push/subscribe` | Store the phone's Expo push token. Body `{ "token": "ExponentPushToken[…]", "platform": "android" }` |
 | `DELETE /api/push/subscribe` | Remove it. Body `{ "token": "…" }` |
 
+When `API_KEY` is set in `.env`, every `/api` path except `/api/health` needs that key (header `X-Api-Key`).
+The web page asks for it once and remembers it in that browser. Leave it empty for local testing.
+
 Details, examples and error codes: [`docs/api.md`](../docs/api.md).
 
 | Script | Job |
