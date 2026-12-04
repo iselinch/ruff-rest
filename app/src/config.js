@@ -23,6 +23,8 @@ export const config = {
   offlineAlertSeconds: num('OFFLINE_ALERT_SECONDS', 60),
   // Only needed if "enhanced push security" is turned on for the Expo project. Keep it in .env only.
   expoAccessToken: process.env.EXPO_ACCESS_TOKEN ?? '',
+  // Access key for the API (docs/api.md, "Access key"). Empty = no check (local testing only). Keep it in .env only.
+  apiKey: process.env.API_KEY ?? '',
   // How much history the live page gets when it first connects
   historySeconds: num('HISTORY_SECONDS', 300),
   dbFile: process.env.DB_FILE ?? 'data/puppy.db',

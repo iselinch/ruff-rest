@@ -86,8 +86,9 @@ export function start(cfg = config) {
     }
   }, 1000);
 
-  const server = createServer({ live, sessions, rules: sessions.rules, db, now }).listen(cfg.port, () => {
+  const server = createServer({ live, sessions, rules: sessions.rules, db, now, apiKey: cfg.apiKey }).listen(cfg.port, () => {
     log(`App on http://localhost:${server.address().port}`);
+    if (!cfg.apiKey) log('WARNING: API_KEY is not set, so the API is open to anyone who can reach it. Set it in .env before using a tunnel.');
   });
 
   const stop = () =>

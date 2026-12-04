@@ -16,9 +16,35 @@ Change this file first, and tell the group, before changing an endpoint or a fie
 | Times | Milliseconds since 1970, UTC (`Date.now()` style). Format them on the phone in local time |
 | Durations | Whole seconds, in fields ending in `Seconds` (`plannedMinutes` is the one field in minutes) |
 | Activity | Milli-g (mg), one decimal |
-| Login | None in the prototype (see [Limitations](#limitations)) |
+| Access key | Header `X-Api-Key: <key>` on every call except `/api/health`. See [Access key](#access-key) |
 
 Put every call in `mobile/src/api.ts`, so screens never build URLs themselves.
+
+## Access key ✅
+
+The Pi is reachable from the internet through the tunnel, so the API asks for a shared access key.
+
+- The Pi reads it from `API_KEY` in `app/.env`. Only Iselin's Pi `.env` and the owner's phone hold it.
+  If `API_KEY` is empty, there is no check (local testing only; the Pi logs a warning).
+- Send it on every call as the header `X-Api-Key: <key>`. `Authorization: Bearer <key>` also works.
+- `GET /api/health` needs no key, so the app can tell "Pi unreachable" (network error) from
+  "wrong key" (`401 INVALID_API_KEY` on the other calls).
+- A missing or wrong key gives `401` with `{ "error": "Missing or wrong access key", "code": "INVALID_API_KEY" }`,
+  also for unknown paths.
+- **Do not put the key in `EXPO_PUBLIC_*` or in the code**: those are bundled into the app and readable
+  by anyone. Instead, the owner types it once in Settings (next to the Pi address) and the app keeps it with
+  `expo-secure-store` (`npx expo install expo-secure-store`). Show the Settings screen when a call returns
+  `INVALID_API_KEY`.
+- `react-native-sse` can send headers, so the live view uses the header too:
+  `new EventSource(url, { headers: { 'X-Api-Key': key } })`.
+- Only browsers' `EventSource`, which cannot send headers, may use `?key=<key>` in the URL. The built-in
+  web page on the Pi does this. Avoid it in the app: URLs end up in logs more easily than headers.
+
+```ts
+import * as SecureStore from 'expo-secure-store';
+const key = await SecureStore.getItemAsync('apiKey');
+const res = await fetch(`${API_URL}/api/state`, { headers: { 'X-Api-Key': key ?? '' } });
+```
 
 ## Endpoints
 
@@ -38,6 +64,8 @@ Put every call in `mobile/src/api.ts`, so screens never build URLs themselves.
 ---
 
 ### `GET /api/health` ✅
+
+Needs no access key.
 
 ```json
 { "ok": true, "time": 1795443706183 }
@@ -264,6 +292,7 @@ Every error has the same shape, with a fixed `code` the app can check and a `mes
 | 400 | `INVALID_PUSH_TOKEN` | Token missing or not an Expo push token |
 | 400 | `INVALID_PLATFORM` | `platform` is not `"android"` or `"ios"` |
 | 400 | `INVALID_JSON` | The body is not valid JSON |
+| 401 | `INVALID_API_KEY` | Access key missing or wrong (every path except `/api/health`). Ask the owner to check it in Settings |
 | 404 | `SESSION_NOT_FOUND` | No session with that id |
 | 404 | `NOT_FOUND` | Unknown path |
 | 409 | `SESSION_ALREADY_RUNNING` | "Leaving now" while a session runs. Includes `sessionId` |
@@ -319,8 +348,8 @@ be built and tested without the Pi. Switch to the real API by setting `EXPO_PUBL
 
 ## Limitations
 
-- No login: anyone who knows the tunnel address can read the state and start or end sessions. Fine for a
-  prototype with one dog and no personal data; a real product needs accounts. `EXPO_PUBLIC_*` values are
-  readable by anyone with the app, so a shared secret there would not help.
+- One shared access key, no user accounts. It keeps out people who only find the tunnel address. Anyone
+  who has the key can read the state and start or end sessions, and changing it means typing the new one
+  on every phone. A real product needs accounts.
 - One harness and one owner: no `device` or user parameter on any endpoint.
 - Thresholds and tip rules are placeholders until they have a cited source.
