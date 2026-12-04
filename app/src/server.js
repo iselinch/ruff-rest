@@ -1,6 +1,7 @@
 import express from 'express';
 import { fileURLToPath } from 'node:url';
 import { isPushToken } from './push.js';
+import { localIsoDate, validateProfile } from './profile.js';
 
 // HTTP server: serves the app page and the API (HANDOFF 6.2.6).
 //   GET  /api/state              current snapshot + recent history (JSON)
@@ -12,7 +13,9 @@ import { isPushToken } from './push.js';
 //   GET  /api/health             is the Pi reachable?
 //   POST /api/push/subscribe     store this phone's Expo push token; body { token, platform? }
 //   DELETE /api/push/subscribe   remove it; body { token }
-// Every error is { error, code, sessionId? } (docs/api.md, "Errors").
+//   GET  /api/profile            the dog's profile (404 PROFILE_NOT_SET before the first save)
+//   PUT  /api/profile            save it; body { name, fullName?, birthday?, breed?, motto? }
+// Every error is { error, code, sessionId?, field? } (docs/api.md, "Errors").
 const PLATFORMS = ['android', 'ios'];
 
 const apiError = (status, code, message) => Object.assign(new Error(message), { status, code });
@@ -101,6 +104,16 @@ export function createServer({ live, sessions, rules, db, now = Date.now }) {
     res.status(204).end();
   });
 
+  app.get('/api/profile', (_req, res) => {
+    const profile = db.getProfile();
+    if (!profile) throw apiError(404, 'PROFILE_NOT_SET', 'No profile saved yet');
+    res.json(profile);
+  });
+
+  app.put('/api/profile', (req, res) => {
+    res.json(db.saveProfile(validateProfile(req.body, localIsoDate(now())), now()));
+  });
+
   app.use('/api', () => {
     throw apiError(404, 'NOT_FOUND', 'Not found');
   });
@@ -114,6 +127,7 @@ export function createServer({ live, sessions, rules, db, now = Date.now }) {
       error: status >= 500 ? 'Something went wrong on the Pi' : err.message,
       code: status >= 500 ? 'SERVER_ERROR' : (err.code ?? 'BAD_REQUEST'),
       ...(err.sessionId !== undefined && { sessionId: err.sessionId }),
+      ...(err.field && { field: err.field }),
     });
   });
 

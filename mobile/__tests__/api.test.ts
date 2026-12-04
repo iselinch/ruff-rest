@@ -194,6 +194,65 @@ describe("the live stream", () => {
   });
 });
 
+describe("the dog's profile", () => {
+  const stored = {
+    name: "Pip",
+    fullName: "",
+    birthday: "2026-02-13",
+    breed: "Podengo",
+    motto: "",
+    updatedAt: 1,
+  };
+
+  test("comes from the Pi when one is saved there", async () => {
+    fetchMock.mockReturnValue(answer(stored));
+    expect(await load(PI).getDog()).toEqual({
+      name: "Pip",
+      fullName: "Pip",
+      birthday: "13.02.2026",
+      breed: "Podengo",
+      motto: "",
+      source: "live",
+    });
+    expect(fetchMock.mock.calls[0][0]).toBe(`${PI}/api/profile`);
+  });
+
+  test("is the sample before the first save or when the Pi is out of reach", async () => {
+    fetchMock.mockReturnValueOnce(answer({ code: "PROFILE_NOT_SET" }, 404));
+    expect((await load(PI).getDog()).source).toBe("sample");
+    fetchMock.mockRejectedValueOnce(new Error("no contact"));
+    expect((await load(PI).getDog()).source).toBe("sample");
+  });
+
+  test("is saved with PUT and the birthday as the Pi writes it", async () => {
+    fetchMock.mockReturnValue(answer(stored));
+    const api = load(PI);
+    const input = { name: "Pip", fullName: "", birthday: "13.2.2026", breed: "Podengo", motto: "" };
+    expect((await api.saveDog(input)).source).toBe("live");
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(`${PI}/api/profile`);
+    expect(init.method).toBe("PUT");
+    expect(JSON.parse(init.body)).toEqual({ ...input, birthday: "2026-02-13" });
+  });
+
+  test("a birthday that is not a date is refused before anything is sent", async () => {
+    const api = load(PI);
+    const input = { name: "Pip", fullName: "", birthday: "soon", breed: "", motto: "" };
+    await expect(api.saveDog(input)).rejects.toBeInstanceOf(api.InvalidBirthday);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  test("a refusal from the Pi carries its code and field", async () => {
+    fetchMock.mockReturnValue(answer({ code: "INVALID_PROFILE", field: "birthday" }, 400));
+    const api = load(PI);
+    const error = await api
+      .saveDog({ name: "Pip", fullName: "", birthday: "01.01.2030", breed: "", motto: "" })
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(api.ApiError);
+    expect((error as InstanceType<typeof api.ApiError>).body.field).toBe("birthday");
+  });
+});
+
 describe("past sessions", () => {
   const ended = {
     id: 4,

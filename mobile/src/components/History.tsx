@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -24,9 +24,19 @@ const RANGES: { range: Range; label: string; spoken: string }[] = [
   { range: "3m", label: "3m", spoken: "Three months" },
 ];
 
+const isRange = (value: unknown): value is Range => RANGES.some((r) => r.range === value);
+
 export function History() {
   const router = useRouter();
-  const [range, setRange] = useState<Range>("today");
+  // The Profile screen's "Weekly summaries" opens this with ?range=1w.
+  const { range: asked } = useLocalSearchParams<{ range?: string }>();
+  const [range, setRange] = useState<Range>(isRange(asked) ? asked : "today");
+  // A new ?range while the tab stays open picks that range too.
+  const [lastAsked, setLastAsked] = useState(asked);
+  if (asked !== lastAsked) {
+    setLastAsked(asked);
+    if (isRange(asked)) setRange(asked);
+  }
   const name = useLoaded(getDog)?.name ?? "Your dog";
   return (
     <Screen title="History">

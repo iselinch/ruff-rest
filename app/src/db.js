@@ -34,6 +34,15 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
   platform   TEXT,                            -- android | ios | NULL
   created_at INTEGER NOT NULL                 -- ms since 1970 (UTC)
 );
+CREATE TABLE IF NOT EXISTS dog_profile (
+  id         INTEGER PRIMARY KEY CHECK (id = 1), -- one dog per Pi, so one row
+  name       TEXT NOT NULL,
+  full_name  TEXT NOT NULL,
+  birthday   TEXT,                            -- YYYY-MM-DD, NULL if not given
+  breed      TEXT NOT NULL,
+  motto      TEXT NOT NULL,
+  updated_at INTEGER NOT NULL                 -- ms since 1970 (UTC)
+);
 `;
 
 const toSession = (row) =>
@@ -83,6 +92,11 @@ export function openDb(file = 'data/puppy.db') {
     pushGet: db.prepare('SELECT token, created_at FROM push_subscriptions WHERE token = ?'),
     pushDelete: db.prepare('DELETE FROM push_subscriptions WHERE token = ?'),
     pushAll: db.prepare('SELECT token FROM push_subscriptions ORDER BY created_at'),
+    profileGet: db.prepare('SELECT * FROM dog_profile WHERE id = 1'),
+    profileSave: db.prepare(`INSERT INTO dog_profile (id, name, full_name, birthday, breed, motto, updated_at)
+      VALUES (1, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (id) DO UPDATE SET name = excluded.name, full_name = excluded.full_name,
+        birthday = excluded.birthday, breed = excluded.breed, motto = excluded.motto, updated_at = excluded.updated_at`),
   };
 
   return {
@@ -120,6 +134,16 @@ export function openDb(file = 'data/puppy.db') {
     },
     removePushToken: (token) => q.pushDelete.run(token).changes > 0,
     pushTokens: () => q.pushAll.all().map((r) => r.token),
+    /** The dog's profile, or null before the owner has saved one. */
+    getProfile() {
+      const r = q.profileGet.get();
+      return r ? { name: r.name, fullName: r.full_name, birthday: r.birthday, breed: r.breed, motto: r.motto, updatedAt: r.updated_at } : null;
+    },
+    /** Store a profile checked by validateProfile (profile.js). Returns it as getProfile does. */
+    saveProfile(p, updatedAt) {
+      q.profileSave.run(p.name, p.fullName, p.birthday, p.breed, p.motto, updatedAt);
+      return { ...p, updatedAt };
+    },
     close: () => db.close(),
   };
 }

@@ -1,5 +1,6 @@
 import EventSource from "react-native-sse";
 
+import { dateFromIso, isoFromDate } from "./format";
 import { newestToday, pastFromPi, rangeFromPi, sessionFromPi } from "./piSessions";
 import {
   sampleDog,
@@ -12,8 +13,10 @@ import {
 import type {
   AppNotification,
   Dog,
+  DogInput,
   LongRange,
   PastPage,
+  PiProfile,
   PiSession,
   RangeHistory,
   Session,
@@ -32,21 +35,32 @@ const IDLE_CHECK_MS = 30_000;
 
 export const hasUrl = (): boolean => BASE !== "";
 
-class ApiError extends Error {
+export class ApiError extends Error {
   constructor(
     readonly status: number,
-    readonly body: { sessionId?: number },
+    readonly body: { sessionId?: number; code?: string; field?: string },
   ) {
     super(`The Pi answered ${status}`);
   }
 }
 
-async function request<T>(path: string, method: "GET" | "POST" = "GET"): Promise<T> {
+async function request<T>(
+  path: string,
+  method: "GET" | "POST" | "PUT" = "GET",
+  body?: unknown,
+): Promise<T> {
   if (!hasUrl()) throw new Error("EXPO_PUBLIC_API_URL is not set");
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(`${BASE}${path}`, { method, signal: abort.signal });
+    const response = await fetch(`${BASE}${path}`, {
+      method,
+      signal: abort.signal,
+      ...(body !== undefined && {
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+    });
     if (!response.ok) {
       throw new ApiError(response.status, await response.json().catch(() => ({})));
     }
@@ -215,8 +229,38 @@ export async function getSession(id: number): Promise<Session | null> {
   }
 }
 
+// ---------- the dog's profile ----------
+
+const dogFromPi = (p: PiProfile): Dog => ({
+  name: p.name,
+  fullName: p.fullName || p.name,
+  birthday: p.birthday ? dateFromIso(p.birthday) : "",
+  breed: p.breed,
+  motto: p.motto,
+  source: "live",
+});
+
+/** The profile saved on the Pi, or the sample before one is saved or when the Pi is out of reach. */
+export async function getDog(): Promise<Dog> {
+  try {
+    return dogFromPi(await request<PiProfile>("/api/profile"));
+  } catch {
+    return sampleDog;
+  }
+}
+
+/** Thrown by saveDog when the birthday is not a date, before anything is sent. */
+export class InvalidBirthday extends Error {}
+
+/** Saves the profile on the Pi and returns it as stored there. */
+export async function saveDog(input: DogInput): Promise<Dog> {
+  const typed = input.birthday.trim();
+  const birthday = typed === "" ? null : isoFromDate(typed);
+  if (birthday === null && typed !== "") throw new InvalidBirthday(typed);
+  return dogFromPi(await request<PiProfile>("/api/profile", "PUT", { ...input, birthday }));
+}
+
 // ---------- not on the Pi yet ----------
 
 export const getTip = async (): Promise<Tip> => sampleTip;
-export const getDog = async (): Promise<Dog> => sampleDog;
 export const getNotifications = async (): Promise<AppNotification[]> => sampleNotifications;

@@ -1,4 +1,12 @@
-import { clock, duration, partOf, percent, shortDuration } from "@/format";
+import {
+  clock,
+  dateFromIso,
+  duration,
+  isoFromDate,
+  partOf,
+  percent,
+  shortDuration,
+} from "@/format";
 
 test.each([
   [0, "0 seconds", "0 s"],
@@ -29,4 +37,14 @@ test.each([
   [82 * 60_000, 130 * 60_000, "82 of 130 minutes"],
 ])("%d of %d ms", (part, whole, expected) => {
   expect(partOf(part, whole)).toBe(expected);
+});
+
+test("birthdays go between the owner's 13.02.2026 and the Pi's 2026-02-13", () => {
+  expect(dateFromIso("2026-02-13")).toBe("13.02.2026");
+  expect(isoFromDate(" 13.02.2026 ")).toBe("2026-02-13");
+  expect(isoFromDate("3.2.2026")).toBe("2026-02-03");
+  expect(isoFromDate("13/02/2026")).toBe("2026-02-13");
+  expect(isoFromDate("30.02.2026")).toBeNull();
+  expect(isoFromDate("2026-02-13")).toBeNull();
+  expect(isoFromDate("soon")).toBeNull();
 });
