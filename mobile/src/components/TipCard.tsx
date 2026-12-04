@@ -5,11 +5,18 @@ import type { Tip } from "../types";
 import { Icon } from "./Icon";
 import { SampleCaption } from "./SampleCaption";
 
-export function TipCard({ tip }: { tip: Tip }) {
+interface Props {
+  tip: Tip;
+  /** Which session the tip came from, such as "From your last session". */
+  when?: string;
+}
+
+export function TipCard({ tip, when }: Props) {
   return (
     <View style={styles.card}>
       <View style={styles.row}>
         <View style={styles.words}>
+          {when && <Text style={text.caption}>{when}</Text>}
           <Text style={text.headline}>{tip.title}</Text>
           <SampleCaption source={tip.source} />
         </View>

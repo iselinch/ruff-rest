@@ -1,9 +1,10 @@
+import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { ApiError, InvalidBirthday, saveDog } from "../api";
 import { colors, fonts, text } from "../theme";
-import type { Dog, DogInput } from "../types";
+import type { Dog, DogInput, PhotoInput } from "../types";
 import { PillButton } from "./Buttons";
 
 interface Props {
@@ -30,6 +31,7 @@ export function ProfileForm({ dog, onSaved, onCancel }: Props) {
     breed: dog.breed,
     motto: dog.motto,
   });
+  const [photo, setPhoto] = useState<(PhotoInput & { uri: string }) | null>(null);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -41,15 +43,48 @@ export function ProfileForm({ dog, onSaved, onCancel }: Props) {
     setSaving(true);
     setProblem(null);
     try {
-      onSaved(await saveDog(input));
+      onSaved(await saveDog(input, photo ?? undefined));
     } catch (error) {
       setProblem(message(error));
       setSaving(false);
     }
   }
 
+  async function pickPhoto() {
+    setProblem(null);
+    // The photo library does not need a permission prompt on Android 13+ or iOS 14+.
+    const picked = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [3, 4],
+      quality: 0.6,
+      base64: true,
+    });
+    const asset = picked.canceled ? null : picked.assets[0];
+    if (!asset) return;
+    if (!asset.base64) {
+      setProblem("That photo could not be read. Try another one.");
+      return;
+    }
+    const type = asset.mimeType === "image/png" ? "image/png" : "image/jpeg";
+    setPhoto({ uri: asset.uri, base64: asset.base64, type });
+  }
+
+  const shown = photo?.uri ?? dog.photoUrl;
   return (
     <View style={styles.form}>
+      <View style={styles.photoRow}>
+        <Image
+          accessibilityLabel={photo ? "The new photo" : `Photo of ${dog.name}`}
+          source={shown ? { uri: shown } : require("../../assets/figma/puppy.png")}
+          style={styles.photo}
+        />
+        <PillButton
+          label={dog.photoUrl || photo ? "Change photo" : "Add a photo"}
+          color={colors.paleBlue}
+          onPress={saving ? () => {} : pickPhoto}
+        />
+      </View>
       {FIELDS.map(({ key, label, max, hint }) => (
         <View key={key} style={styles.field}>
           <Text style={styles.label}>{label}</Text>
@@ -93,11 +128,16 @@ function message(error: unknown): string {
     if (error.body.field === "birthday") return "The birthday cannot be in the future.";
     return "One of the fields is too long.";
   }
+  if (error instanceof ApiError && error.body.code === "INVALID_PHOTO") {
+    return "The details were saved, but the photo was not. Try a smaller photo.";
+  }
   return "Can't reach the harness hub, so nothing was saved. Try again on the same Wi-Fi as the hub.";
 }
 
 const styles = StyleSheet.create({
   form: { gap: 14 },
+  photoRow: { flexDirection: "row", alignItems: "center", gap: 20 },
+  photo: { width: 106, height: 140, borderRadius: 5 },
   field: { gap: 6 },
   label: { fontFamily: fonts.medium, fontSize: 16, color: colors.black },
   input: {

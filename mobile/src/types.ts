@@ -95,11 +95,19 @@ export interface Dog {
   birthday: string;
   breed: string;
   motto: string;
+  /** Where to load the owner's photo from, or null to show the drawn puppy. */
+  photoUrl: string | null;
   source: Source;
 }
 
 /** What the owner fills in on the Profile screen. The birthday is as typed, "13.02.2026". */
-export type DogInput = Omit<Dog, "source">;
+export type DogInput = Omit<Dog, "source" | "photoUrl">;
+
+/** A photo picked on the phone, to send to the Pi. */
+export interface PhotoInput {
+  base64: string;
+  type: "image/jpeg" | "image/png";
+}
 
 /** The profile as the Pi stores it (GET and PUT /api/profile). */
 export interface PiProfile {
@@ -109,6 +117,8 @@ export interface PiProfile {
   breed: string;
   motto: string;
   updatedAt: number;
+  /** When the photo was last saved, or null if there is none. */
+  photoUpdatedAt: number | null;
 }
 
 export interface AppNotification {

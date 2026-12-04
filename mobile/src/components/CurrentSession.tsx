@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
-import { getDog, getTip } from "../api";
+import { getTip } from "../api";
 import { clock, duration } from "../format";
 import { useLive } from "../LiveContext";
 import { currentRun, summarize } from "../segments";
@@ -13,6 +13,7 @@ import { PlayingDog } from "./PlayingDog";
 import { Screen } from "./Screen";
 import { SessionCard } from "./SessionCard";
 import { TipCard } from "./TipCard";
+import { useDog } from "../DogContext";
 
 /** Smaller than the Figma's 150. */
 const BUTTON = 100;
@@ -21,7 +22,7 @@ export function CurrentSession() {
   const router = useRouter();
   const { now, dot } = useLive();
   const { status, segments, startedAt, settled, play, pause, stop } = useSession();
-  const name = useLoaded(getDog)?.name ?? "Your dog";
+  const { name } = useDog();
   const tip = useLoaded(getTip);
 
   const start = startedAt ?? now;

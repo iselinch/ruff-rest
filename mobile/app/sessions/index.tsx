@@ -2,14 +2,14 @@ import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { getDog, getPastSessions, hasUrl } from "@/api";
+import { getPastSessions, hasUrl } from "@/api";
 import { PillButton } from "@/components/Buttons";
 import { Screen } from "@/components/Screen";
 import { date, duration } from "@/format";
 import { colors, text } from "@/theme";
 import type { PastPage, PastSession } from "@/types";
-import { useLoaded } from "@/useLoaded";
 import { calmHeadline, span } from "@/words";
+import { useDog } from "@/DogContext";
 
 export { ScreenError as ErrorBoundary } from "@/components/ScreenError";
 
@@ -18,7 +18,7 @@ type Status = "loading" | "ready" | "failed";
 /** The ended sessions the Pi has stored, 10 at a time, newest first. Tapping one opens its report. */
 export default function PastSessions() {
   const router = useRouter();
-  const name = useLoaded(getDog)?.name ?? "Your dog";
+  const { name } = useDog();
   const [sessions, setSessions] = useState<PastSession[]>([]);
   const [next, setNext] = useState<Pick<PastPage, "more" | "next">>({ more: false, next: null });
   const [status, setStatus] = useState<Status>("loading");

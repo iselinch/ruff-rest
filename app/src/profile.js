@@ -53,3 +53,26 @@ export function localIsoDate(ms) {
   const two = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 }
+
+/** Largest photo the Pi stores. Phone photos at the picker's 0.6 quality stay well below this. */
+export const PHOTO_MAX_BYTES = 8 * 1024 * 1024;
+
+const PHOTO_TYPES = {
+  'image/jpeg': (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  'image/png': (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+};
+
+/**
+ * Checks a photo sent as { type: "image/jpeg" | "image/png", data: base64 } and returns { type, data: Buffer }.
+ * Throws a 400 INVALID_PHOTO error when it is not a JPEG or PNG, or too big.
+ */
+export function decodePhoto(body) {
+  const bad = (message) => Object.assign(new Error(message), { status: 400, code: 'INVALID_PHOTO' });
+  const { type, data } = body ?? {};
+  if (!Object.hasOwn(PHOTO_TYPES, type)) throw bad('type must be "image/jpeg" or "image/png"');
+  if (typeof data !== 'string' || data === '') throw bad('data must be the photo as base64');
+  const bytes = Buffer.from(data, 'base64');
+  if (bytes.length > PHOTO_MAX_BYTES) throw bad('The photo is too big (at most 8 MB)');
+  if (!PHOTO_TYPES[type](bytes)) throw bad(`data is not a ${type === 'image/png' ? 'PNG' : 'JPEG'} image`);
+  return { type, data: bytes };
+}
