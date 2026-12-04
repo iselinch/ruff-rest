@@ -7,7 +7,7 @@ import { isPushToken } from './push.js';
 //   GET  /api/live               Server-Sent Events: 'state' on every update, heartbeat every 15 s
 //   POST /api/sessions/start     owner leaves; body { plannedMinutes? }; returns the session
 //   POST /api/sessions/:id/end   owner is home; returns the report + tip
-//   GET  /api/sessions           past sessions, newest first
+//   GET  /api/sessions           past sessions, newest first; ?limit=10&before=<startedAt> for the next page
 //   GET  /api/sessions/:id       one report with its per-minute timeline
 //   GET  /api/health             is the Pi reachable?
 //   POST /api/push/subscribe     store this phone's Expo push token; body { token, platform? }
@@ -67,7 +67,16 @@ export function createServer({ live, sessions, rules, db, now = Date.now }) {
     res.json(sessions.end(Number(req.params.id)));
   });
 
-  app.get('/api/sessions', (_req, res) => res.json(sessions.list()));
+  app.get('/api/sessions', (req, res) => {
+    const { limit = '100', before } = req.query;
+    if (!/^\d+$/.test(limit) || Number(limit) < 1 || Number(limit) > 100) {
+      throw apiError(400, 'INVALID_LIMIT', 'limit must be a whole number from 1 to 100');
+    }
+    if (before !== undefined && !/^\d+$/.test(before)) {
+      throw apiError(400, 'INVALID_BEFORE', 'before must be a time in milliseconds');
+    }
+    res.json(sessions.list({ limit: Number(limit), ...(before !== undefined && { before: Number(before) }) }));
+  });
 
   app.get('/api/sessions/:id', (req, res) => {
     const r = sessions.report(Number(req.params.id));

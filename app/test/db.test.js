@@ -47,3 +47,16 @@ test('a running session is resumed after a restart', () => {
   assert.equal(r.offlineSeconds, 30);
   assert.equal(r.settleSeconds, 90);
 });
+
+test('sessions come 10 at a time, newest first, with before for the next page', () => {
+  const db = openDb(':memory:');
+  for (let i = 0; i < 25; i++) db.createSession(T0 + i * 60_000, null, {});
+  const first = db.listSessions({ limit: 10 });
+  assert.equal(first.length, 10);
+  assert.equal(first[0].startedAt, T0 + 24 * 60_000);
+  const second = db.listSessions({ limit: 10, before: first.at(-1).startedAt });
+  assert.equal(second[0].startedAt, T0 + 14 * 60_000);
+  const third = db.listSessions({ limit: 10, before: second.at(-1).startedAt });
+  assert.equal(third.length, 5);
+  assert.equal(db.listSessions().length, 25);
+});

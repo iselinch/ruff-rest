@@ -1,4 +1,4 @@
-import { newest, rangeFromPi, sessionFromPi } from "@/piSessions";
+import { newest, pastFromPi, rangeFromPi, sessionFromPi } from "@/piSessions";
 import { sampleLastSession, sampleRange, sampleToday } from "@/sampleData";
 import { summarize } from "@/segments";
 import type { LongRange, PiSession } from "@/types";
@@ -105,4 +105,20 @@ test("the session that just ended is used until the Pi has a later one", () => {
   expect(newest(ended, sampleToday(START + 7_200_000))).toBe(ended);
   expect(newest(null, same)).toBe(same);
   expect(newest(ended, null)).toBe(ended);
+});
+
+test("past sessions leave out the running one and come newest first, with the Pi's tip", () => {
+  const older = pi({ id: 1 });
+  const newer = pi({
+    id: 2,
+    startedAt: START + 3_600_000,
+    endedAt: START + 4_200_000,
+    tip: "longer",
+  });
+  const running = pi({ id: 3, startedAt: START + 7_200_000, endedAt: null });
+  const past = pastFromPi([older, running, newer]);
+  expect(past.map((s) => s.id)).toEqual([2, 1]);
+  expect(past[0]).toMatchObject({ start: newer.startedAt, end: newer.endedAt });
+  expect(past[0].tip?.title).toBe("Try a little longer next time");
+  expect(past[1].totals.calmMs).toBe(350_000);
 });
