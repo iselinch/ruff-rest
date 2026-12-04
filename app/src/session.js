@@ -5,8 +5,11 @@
 // (dog trainer, vet guide, or literature on gradual home-alone training) before the exhibition.
 
 export const DEFAULT_RULES = {
-  episodeMinSeconds: 10, // N: restless this long in a row = one restless episode
-  settleCalmSeconds: 180, // M: first calm stretch this long = "settled"
+  // Tuned 4 Dec 2026 (owner request, still placeholders): a restless spell needs a longer run of movement,
+  // and settling registers sooner and is not undone by a short shift of position.
+  episodeMinSeconds: 30, // N: restless this long in a row = one restless spell (was 10)
+  settleCalmSeconds: 120, // M: first calm stretch this long = "settled" (was 180)
+  calmBreakSeconds: 15, // restless this long in a row ends a calm stretch; shorter blips (rolling over) do not
   alertAfterSeconds: 300, // K: restless this long in a row = alert
   alertCooldownSeconds: 600, // no second alert within this time
   // Tip rules
@@ -26,6 +29,7 @@ export function newStats(startedAt) {
     restlessEpisodes: 0,
     settledAt: null, // ms when the first long-enough calm stretch began
     longestCalmSeconds: 0,
+    calm: null, // current calm stretch { startedAt }, which may hold blips shorter than calmBreakSeconds
     run: { state: null, seconds: 0, startedAt: null }, // current unbroken stretch
     lastRestlessAt: null, // end of the most recent restless episode (or now, if in one)
     alerts: [], // ms timestamps of alerts sent
@@ -72,15 +76,19 @@ export class SessionTracker {
       }
       if (s.run.seconds >= r.episodeMinSeconds) s.lastRestlessAt = at;
       if (s.run.seconds >= r.alertAfterSeconds) this.#maybeAlert(at);
+      if (s.run.seconds >= r.calmBreakSeconds) s.calm = null;
     } else {
-      s.longestCalmSeconds = Math.max(s.longestCalmSeconds, s.run.seconds);
-      if (s.settledAt === null && s.run.seconds >= r.settleCalmSeconds) s.settledAt = s.run.startedAt;
+      if (!s.calm) s.calm = { startedAt: at - seconds * 1000 };
+      const calmSeconds = (at - s.calm.startedAt) / 1000;
+      s.longestCalmSeconds = Math.max(s.longestCalmSeconds, calmSeconds);
+      if (s.settledAt === null && calmSeconds >= r.settleCalmSeconds) s.settledAt = s.calm.startedAt;
     }
   }
 
   /** The harness went silent. Silence is not calm, so the current stretch ends here. */
   gap() {
     this.stats.run = { state: null, seconds: 0, startedAt: null };
+    this.stats.calm = null;
   }
 
   #newRun(state, at, seconds) {

@@ -106,12 +106,13 @@ its colours. Place approved from the mockup. Call: the exact cases]**
 
 | Colour | When |
 |---|---|
-| Green | Pi reachable, harness `online`, not `warmingUp`, and not simulated |
-| Yellow | Anything else: first 10 s of connecting, reconnecting (under 10 s), `warmingUp`, or `source: "sim"` |
-| Red | No URL, Pi unreachable for 10 s or more, or harness `online: false` (after the first 10 s) |
+| Green | Pi reachable and harness `online` (simulated data and warming up count as connected) |
+| Yellow | Connected and a session is recording (`session` in the live state is not null) |
+| Red | No URL, Pi unreachable or silent for 10 s or more, or harness `online: false` |
 
-The order is red, then yellow, then green: the first that fits wins. The dot has a spoken label, such as
-"Harness offline". Choosing the colour is a pure function, `mobile/src/status.ts`, with unit tests.
+Changed 4 Dec 2026 at Iselin's request: yellow now means "recording a session" instead of "connecting or
+simulated". The order is red, then yellow, then green: the first that fits wins. The dot has a spoken label, such as
+"Harness disconnected". Choosing the colour is a pure function, `mobile/src/status.ts`, with unit tests.
 
 When the dot is red, the current session's heading says "No data from the harness right now" instead of the
 calm streak, because the old heading would no longer be true. **[Call]**

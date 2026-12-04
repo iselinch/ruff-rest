@@ -9,7 +9,8 @@ import { decodePhoto, localIsoDate, validateProfile } from './profile.js';
 //   POST /api/sessions/start     owner leaves; body { plannedMinutes? }; returns the session
 //   POST /api/sessions/:id/end   owner is home; returns the report + tip
 //   GET  /api/sessions           past sessions, newest first; ?limit=10&before=<startedAt> for the next page
-//   GET  /api/sessions/:id       one report with its per-minute timeline
+//   GET  /api/sessions/:id       one report with its per-minute timeline and the personal bests it set
+//   GET  /api/milestones         personal bests and when each was set, newest first
 //   GET  /api/health             is the Pi reachable?
 //   POST /api/push/subscribe     store this phone's Expo push token; body { token, platform? }
 //   DELETE /api/push/subscribe   remove it; body { token }
@@ -93,6 +94,8 @@ export function createServer({ live, sessions, rules, db, now = Date.now }) {
     if (!r) throw apiError(404, 'SESSION_NOT_FOUND', 'No such session');
     res.json(r);
   });
+
+  app.get('/api/milestones', (_req, res) => res.json(sessions.milestones()));
 
   app.post('/api/push/subscribe', (req, res) => {
     const { token, platform } = req.body ?? {};

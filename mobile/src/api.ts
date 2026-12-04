@@ -5,6 +5,7 @@ import { newestToday, pastFromPi, rangeFromPi, sessionFromPi, startOfDay } from 
 import {
   sampleDog,
   sampleLastSession,
+  sampleMilestones,
   sampleNotifications,
   sampleRange,
   sampleTip,
@@ -17,6 +18,7 @@ import type {
   PastSession,
   PhotoInput,
   LongRange,
+  Milestones,
   PastPage,
   PiProfile,
   PiSession,
@@ -281,6 +283,17 @@ export async function getTodaySessions(now: number): Promise<PastSession[] | nul
     return pastFromPi(all.filter((s) => s.startedAt >= startOfDay(now)));
   } catch {
     return null;
+  }
+}
+
+// ---------- personal bests ----------
+
+/** The Pi's personal bests, or the sample when the Pi is out of reach. */
+export async function getMilestones(): Promise<Milestones> {
+  try {
+    return { ...(await request<Omit<Milestones, "source">>("/api/milestones")), source: "live" };
+  } catch {
+    return sampleMilestones;
   }
 }
 

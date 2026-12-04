@@ -80,6 +80,7 @@ export function openDb(file = 'data/puppy.db') {
     active: db.prepare('SELECT * FROM sessions WHERE ended_at IS NULL ORDER BY id DESC LIMIT 1'),
     get: db.prepare('SELECT * FROM sessions WHERE id = ?'),
     list: db.prepare('SELECT * FROM sessions WHERE started_at < ? ORDER BY started_at DESC LIMIT ?'),
+    allEnded: db.prepare('SELECT * FROM sessions WHERE ended_at IS NOT NULL ORDER BY ended_at'),
     lastEnded: db.prepare('SELECT * FROM sessions WHERE ended_at IS NOT NULL ORDER BY ended_at DESC LIMIT 1'),
     saveStats: db.prepare('UPDATE sessions SET live_stats = ? WHERE id = ?'),
     end: db.prepare(`UPDATE sessions SET ended_at = ?, settle_seconds = ?, restless_episodes = ?, restless_seconds = ?,
@@ -123,6 +124,8 @@ export function openDb(file = 'data/puppy.db') {
     /** Newest first. `before` (ms) gives the sessions that started earlier, for "Show more". */
     listSessions: ({ limit = 100, before = Number.MAX_SAFE_INTEGER } = {}) => q.list.all(before, limit).map(toSession),
     lastEndedSession: () => toSession(q.lastEnded.get()),
+    /** Every ended session, oldest first, for the personal bests. */
+    endedSessions: () => q.allEnded.all().map(toSession),
     saveStats: (id, stats) => q.saveStats.run(JSON.stringify(stats), id),
     endSession(id, endedAt, r) {
       q.end.run(endedAt, r.settleSeconds, r.restlessEpisodes, r.restlessSeconds, r.longestCalmSeconds,

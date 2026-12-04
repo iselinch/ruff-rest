@@ -101,8 +101,8 @@ export default function Profile() {
           </Choice>
           <Choice
             label="Breakthroughs"
-            hint="Opens the notifications"
-            onPress={() => router.navigate("/notifications")}
+            hint="Opens the personal bests"
+            onPress={() => router.navigate("/breakthroughs")}
           >
             <Icon name="breakthrough" width={100} />
           </Choice>

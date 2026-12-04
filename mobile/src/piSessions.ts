@@ -53,6 +53,7 @@ export function sessionFromPi(s: PiSession): Session {
     pattern: "usual",
     source: "live",
     tip: tipFromPi(s),
+    newBests: s.newBests ?? [],
   };
 }
 

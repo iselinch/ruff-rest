@@ -42,8 +42,9 @@ env SETTLE_CALM_SECONDS=30 ALERT_AFTER_SECONDS=20 npm start
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `EPISODE_MIN_SECONDS` (N) | 10 | Restless this long in a row counts as one restless spell |
-| `SETTLE_CALM_SECONDS` (M) | 180 | Time to settle = from leaving until the first calm stretch this long |
+| `EPISODE_MIN_SECONDS` (N) | 30 | Restless this long in a row counts as one restless spell |
+| `SETTLE_CALM_SECONDS` (M) | 120 | Time to settle = from leaving until the first calm stretch this long |
+| `CALM_BREAK_SECONDS` | 15 | Restless this long in a row ends a calm stretch. Shorter movement (rolling over, a scratch) does not |
 | `ALERT_AFTER_SECONDS` (K) | 300 | Restless this long in a row sends a push to every registered phone |
 | `ALERT_COOLDOWN_SECONDS` | 600 | No second alert within this time |
 | `OFFLINE_ALERT_SECONDS` | 60 | No data this long during a session sends a "Harness offline" push (once per silence) |

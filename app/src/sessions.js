@@ -1,11 +1,13 @@
 import { EventEmitter } from 'node:events';
 import { SessionTracker, newStats } from './session.js';
+import { newBestsFor, personalBests } from './milestones.js';
 
 // Starts and ends training sessions, feeds them classified data, and stores everything in SQLite.
 // Emits 'update' when a session starts or ends, and 'alert' when the alert rule fires.
 export class Sessions extends EventEmitter {
-  constructor(db, rules, { now = Date.now, saveEverySeconds = 30 } = {}) {
+  constructor(db, rules, { now = Date.now, saveEverySeconds = 30, milestoneMinSessionSeconds = 0 } = {}) {
     super();
+    this.milestoneMinSessionSeconds = milestoneMinSessionSeconds;
     this.db = db;
     this.rules = rules;
     this.now = now;
@@ -85,7 +87,13 @@ export class Sessions extends EventEmitter {
   report(id) {
     const s = this.db.getSession(id);
     if (!s) return null;
-    return { ...s, active: s.endedAt === null, timeline: this.db.minutes(id) };
+    const newBests = s.endedAt === null ? [] : newBestsFor(this.milestones(), id);
+    return { ...s, active: s.endedAt === null, timeline: this.db.minutes(id), newBests };
+  }
+
+  /** Personal bests over all ended sessions, and when each was set (src/milestones.js). */
+  milestones() {
+    return personalBests(this.db.endedSessions(), { minSessionSeconds: this.milestoneMinSessionSeconds });
   }
 
   list(options) {

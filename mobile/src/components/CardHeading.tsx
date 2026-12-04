@@ -16,7 +16,7 @@ interface Props {
 export function CardHeading({ when, headline, longestCalmMs, source }: Props) {
   return (
     <View style={styles.all}>
-      <Text style={[text.caption, styles.when]}>{`Practice session, ${when}`}</Text>
+      <Text style={[text.caption, styles.when]}>{`Home alone session, ${when}`}</Text>
       <SampleCaption source={source} />
       <Text style={[text.headline, styles.headline]}>{headline}</Text>
       <View style={styles.row}>

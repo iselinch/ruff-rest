@@ -4,6 +4,7 @@ import { StyleSheet, View } from "react-native";
 import { getLastSession, getTip } from "@/api";
 import { PillButton, RoundButton } from "@/components/Buttons";
 import { PlayingDog } from "@/components/PlayingDog";
+import { NewBestsCard } from "@/components/NewBestsCard";
 import { Screen } from "@/components/Screen";
 import { SessionCard } from "@/components/SessionCard";
 import { TipCard } from "@/components/TipCard";
@@ -51,6 +52,9 @@ export default function Home() {
           source={session.source}
           message={sessionMessage(session)}
         />
+      )}
+      {session?.newBests && (
+        <NewBestsCard bests={session.newBests} onOpen={() => router.navigate("/breakthroughs")} />
       )}
       {tip && <TipCard tip={tip} when={session?.tip ? "From your last session" : undefined} />}
       <View style={styles.past}>

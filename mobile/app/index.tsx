@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { SleepingDog } from "@/components/SleepingDog";
 import { colors, fonts } from "@/theme";
 
 export { ScreenError as ErrorBoundary } from "@/components/ScreenError";
@@ -14,12 +15,7 @@ export default function Start() {
       <Text accessibilityRole="header" style={styles.title}>
         Ruff rest
       </Text>
-      <Image
-        accessibilityLabel="A dog asleep in its bed"
-        source={require("../assets/figma/dog-sleeping.png")}
-        resizeMode="contain"
-        style={styles.dog}
-      />
+      <SleepingDog />
       <View style={styles.actions}>
         <Pressable accessibilityRole="button" onPress={enter} style={styles.create}>
           <Text style={styles.createText}>Create account</Text>
@@ -41,7 +37,6 @@ const styles = StyleSheet.create({
     paddingVertical: 60,
   },
   title: { fontFamily: fonts.title, fontSize: 40, color: colors.black },
-  dog: { width: "90%", maxWidth: 420, aspectRatio: 353 / 246 },
   actions: { alignItems: "center", gap: 4, width: 274, maxWidth: "85%" },
   create: {
     width: "100%",
