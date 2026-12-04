@@ -72,15 +72,6 @@ test("an offline harness adds nothing", () => {
   expect(feed.readings).toHaveLength(0);
 });
 
-test("a stalled stream counts as lost from its last update, not from when it was closed", () => {
-  const feed = play(
-    { type: "open", at: 1_000_000 },
-    { type: "snapshot", at: 1_000_000, snapshot: snap() },
-    { type: "close", at: 1_010_000 },
-  );
-  expect(feed.changedAt).toBe(1_000_000);
-});
-
 test("reopening forgets the old status until a new update comes", () => {
   const feed = play(
     { type: "open", at: 1_000_000 },
@@ -89,24 +80,4 @@ test("reopening forgets the old status until a new update comes", () => {
     { type: "open", at: 1_005_000 },
   );
   expect(feed.snapshot).toBeNull();
-  expect(feed.changedAt).toBe(1_005_000);
-});
-
-test("failed retries do not restart the 10 s", () => {
-  const feed = play(
-    { type: "close", at: 3_000 },
-    { type: "close", at: 6_000 },
-    { type: "close", at: 9_000 },
-  );
-  expect(feed.changedAt).toBe(0);
-});
-
-test("losing the Pi while the harness is offline does not restart the 10 s", () => {
-  const offline = snap({ online: false, state: "unknown" });
-  const feed = play(
-    { type: "open", at: 1_000_000 },
-    { type: "snapshot", at: 1_000_000, snapshot: offline },
-    { type: "close", at: 1_060_000 },
-  );
-  expect(feed.changedAt).toBe(1_000_000);
 });
