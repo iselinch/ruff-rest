@@ -18,7 +18,7 @@ export function start(cfg = config) {
   const live = new LiveState({ ...cfg, now });
   const dbFile = cfg.dbFile === ':memory:' ? ':memory:' : resolve(appDir, cfg.dbFile);
   const db = openDb(dbFile);
-  const sessions = new Sessions(db, cfg.rules, { now });
+  const sessions = new Sessions(db, cfg.rules, { now, milestoneMinSessionSeconds: cfg.milestoneMinSessionSeconds });
   if (sessions.active) log(`Resumed session ${sessions.active.id} that was running before the restart`);
   let lastState = null;
 

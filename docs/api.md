@@ -30,7 +30,8 @@ Put every call in `mobile/src/api.ts`, so screens never build URLs themselves.
 | `POST /api/sessions/start` | ✅ | Home ("Leaving now") | Start a training session |
 | `POST /api/sessions/:id/end` | ✅ | While away ("I'm home") | End it; returns the report and tip |
 | `GET /api/sessions` | ✅ | History, Past sessions | Past sessions, newest first, 10 at a time with `limit` and `before` |
-| `GET /api/sessions/:id` | ✅ | Report | One session with its per-minute timeline |
+| `GET /api/sessions/:id` | ✅ | Report | One session with its per-minute timeline and the personal bests it set |
+| `GET /api/milestones` | ✅ | Breakthroughs, Home | Personal bests and every time one was set |
 | `GET /api/rules` | ✅ | Report (small print), exam demo | The current placeholder thresholds |
 | `POST /api/push/subscribe` | ✅ | Settings | Store this phone's Expo push token |
 | `DELETE /api/push/subscribe` | ✅ | Settings | Remove it (notifications turned off) |
@@ -195,6 +196,9 @@ those. Fewer than `limit` back means there are no more. Errors: `400 INVALID_LIM
   "timeline": [
     { "minuteStart": 1795438800000, "meanActivity": 48.2, "restlessSeconds": 25, "dataSeconds": 60 },
     { "minuteStart": 1795438860000, "meanActivity": 3.1, "restlessSeconds": 0, "dataSeconds": 60 }
+  ],
+  "newBests": [
+    { "kind": "homeAlone", "seconds": 1200, "previousSeconds": 900, "sessionId": 11, "at": 1795440000000 }
   ]
 }
 ```
@@ -210,9 +214,40 @@ those. Fewer than `limit` back means there are no more. Errors: `400 INVALID_LIM
 | `alertCount`, `alertSentAt` | Alerts sent, and when the first one was sent (`null` if none) |
 | `tip` | `"longer"` \| `"same"` \| `"shorter"` \| `"unknown"` (too little data for a suggestion) |
 | `tipReason` | One sentence to show under the tip, exactly as returned |
+| `newBests` | The personal bests this session set or beat, as **Milestone** entries (see `GET /api/milestones`). `[]` while running or when it beat none |
 | `timeline` | One entry per minute, oldest first, for the calm/restless timeline. `restlessSeconds / dataSeconds` is the share of that minute spent restless. A minute with no data is missing |
 
 Always show "This is a suggestion, not a diagnosis." near the tip. The owner decides.
+
+### `GET /api/milestones` ✅
+
+Personal bests for the Breakthroughs screen, worked out from every ended session (nothing extra is stored,
+so they always match the sessions). Sessions shorter than `MILESTONE_MIN_SESSION_SECONDS` (default 60,
+a placeholder) never count. A tie is not a new best.
+
+```json
+{
+  "bests": {
+    "homeAlone": { "seconds": 1200, "sessionId": 11, "at": 1795440000000 },
+    "longestRest": { "seconds": 840, "sessionId": 11, "at": 1795440000000 },
+    "fastestSettle": null
+  },
+  "updates": [
+    { "kind": "homeAlone", "seconds": 1200, "previousSeconds": 900, "sessionId": 11, "at": 1795440000000 },
+    { "kind": "longestRest", "seconds": 840, "previousSeconds": null, "sessionId": 11, "at": 1795440000000 },
+    { "kind": "homeAlone", "seconds": 900, "previousSeconds": null, "sessionId": 9, "at": 1795350000000 }
+  ]
+}
+```
+
+| Kind | Best is | From |
+|---|---|---|
+| `homeAlone` | Longest session (owner away) | `durationSeconds` |
+| `longestRest` | Longest unbroken calm stretch in one session | `longestCalmSeconds` |
+| `fastestSettle` | Shortest time to settle; only sessions that settled | `settleSeconds` |
+
+`bests.<kind>` is `null` until a session sets it. `updates` lists every time a best was set or beaten, newest
+first (within one session in the order above); `previousSeconds` is `null` the first time.
 
 ### `GET /api/rules` ✅
 
@@ -328,7 +363,11 @@ export interface Session {
 }
 
 export interface MinuteSummary { minuteStart: number; meanActivity: number; restlessSeconds: number; dataSeconds: number; }
-export interface Report extends Session { active: boolean; timeline: MinuteSummary[]; }
+export type MilestoneKind = 'homeAlone' | 'longestRest' | 'fastestSettle';
+export interface Best { seconds: number; sessionId: number; at: number; }
+export interface Milestone extends Best { kind: MilestoneKind; previousSeconds: number | null; }
+export interface Milestones { bests: Record<MilestoneKind, Best | null>; updates: Milestone[]; }
+export interface Report extends Session { active: boolean; timeline: MinuteSummary[]; newBests: Milestone[]; }
 
 export interface Snapshot {
   online: boolean; state: LiveStateName; activity: number | null; warmingUp: boolean;

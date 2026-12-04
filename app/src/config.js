@@ -28,8 +28,12 @@ export const config = {
   // How much history the live page gets when it first connects
   historySeconds: num('HISTORY_SECONDS', 300),
   dbFile: process.env.DB_FILE ?? 'data/puppy.db',
-  // Session rules (HANDOFF 6.2.3). Defaults live in src/session.js (DEFAULT_RULES); .env overrides them.
-  // PLACEHOLDERS until they come from a cited source.
+
+  // Personal bests (src/milestones.js): sessions shorter than this never count, so a quick test tap is not a
+  // "best". PLACEHOLDER chosen by the team, not from a source.
+  milestoneMinSessionSeconds: num('MILESTONE_MIN_SESSION_SECONDS', 60),
+  // Session rules (HANDOFF 6.2.3). PLACEHOLDERS until they come from a cited source.
+
   rules: {
     episodeMinSeconds: num('EPISODE_MIN_SECONDS', R.episodeMinSeconds), // N
     settleCalmSeconds: num('SETTLE_CALM_SECONDS', R.settleCalmSeconds), // M
