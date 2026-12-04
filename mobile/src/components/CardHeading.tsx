@@ -16,7 +16,7 @@ interface Props {
 export function CardHeading({ when, headline, longestCalmMs, source }: Props) {
   return (
     <View style={styles.all}>
-      <Text style={text.caption}>{`Practice session, ${when}`}</Text>
+      <Text style={[text.caption, styles.when]}>{`Practice session, ${when}`}</Text>
       <SampleCaption source={source} />
       <Text style={[text.headline, styles.headline]}>{headline}</Text>
       <View style={styles.row}>
@@ -44,6 +44,7 @@ function Key({ color, label }: { color: string; label: string }) {
 
 const styles = StyleSheet.create({
   all: { gap: 4 },
+  when: { color: colors.dateBrown },
   headline: { marginTop: 4, marginBottom: 6 },
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 },
   longest: {

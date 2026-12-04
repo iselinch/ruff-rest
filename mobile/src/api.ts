@@ -13,7 +13,7 @@ import type {
   AppNotification,
   Dog,
   LongRange,
-  PastSession,
+  PastPage,
   PiSession,
   RangeHistory,
   Session,
@@ -183,10 +183,24 @@ export async function getRange(range: LongRange, now: number): Promise<RangeHist
   return sampleRange(range, now);
 }
 
-/** Every ended session on the Pi, newest first. Null when the Pi cannot be reached. */
-export async function getPastSessions(): Promise<PastSession[] | null> {
+export const PAGE_SIZE = 10;
+
+/**
+ * Up to 10 ended sessions, newest first, that started before `before` (all when it is left out).
+ * Null when the Pi cannot be reached. Asks for one more than it shows, to know if there are more.
+ * An older Pi that ignores `limit` and `before` gives the same result, because they are applied here too.
+ */
+export async function getPastSessions(before?: number): Promise<PastPage | null> {
+  const query = `?limit=${PAGE_SIZE + 1}${before === undefined ? "" : `&before=${before}`}`;
   try {
-    return pastFromPi(await request<PiSession[]>("/api/sessions"));
+    const all = await request<PiSession[]>(`/api/sessions${query}`);
+    const fitting = all.filter((s) => before === undefined || s.startedAt < before);
+    const page = fitting.slice(0, PAGE_SIZE);
+    return {
+      sessions: pastFromPi(page),
+      more: fitting.length > PAGE_SIZE,
+      next: page.at(-1)?.startedAt ?? null,
+    };
   } catch {
     return null;
   }

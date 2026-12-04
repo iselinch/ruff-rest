@@ -6,7 +6,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import * as api from "@/api";
 import { LiveProvider } from "@/LiveContext";
 import { sampleDog, sampleLastSession } from "@/sampleData";
-import type { PastSession, Session } from "@/types";
+import type { PastPage, PastSession, Session } from "@/types";
 
 import PastSessionsScreen from "../app/sessions/index";
 import PastSessionScreen from "../app/sessions/[id]";
@@ -43,6 +43,12 @@ const past: PastSession = {
   tip: { title: "Repeat the same length", text: ["Why."], source: "live" },
 };
 
+const pageOf = (sessions: PastSession[], more = false): PastPage => ({
+  sessions,
+  more,
+  next: sessions.at(-1)?.start ?? null,
+});
+
 beforeEach(() => {
   jest.resetAllMocks();
   jest.mocked(useRouter).mockReturnValue(router as never);
@@ -54,7 +60,7 @@ beforeEach(() => {
 
 describe("Past sessions", () => {
   test("lists the Pi's sessions, and a tap opens one", async () => {
-    mocked.getPastSessions.mockResolvedValue([past]);
+    mocked.getPastSessions.mockResolvedValue(pageOf([past]));
     await show(<PastSessionsScreen />);
     expect(await screen.findByText("03.12.2026, 14:02 to 14:22")).toBeOnTheScreen();
     expect(screen.getByText("Marta was calm for 15 of 20 minutes")).toBeOnTheScreen();
@@ -63,14 +69,40 @@ describe("Past sessions", () => {
     expect(router.navigate).toHaveBeenCalledWith("/sessions/4");
   });
 
+  test("Show more adds the next 10 below the ones shown", async () => {
+    const older: PastSession = {
+      ...past,
+      id: 3,
+      start: past.start - 86_400_000,
+      end: past.end - 86_400_000,
+      tip: null,
+    };
+    mocked.getPastSessions
+      .mockResolvedValueOnce(pageOf([past], true))
+      .mockResolvedValueOnce(pageOf([older]));
+    await show(<PastSessionsScreen />);
+    await userEvent.press(await screen.findByRole("button", { name: "Show more" }));
+    expect(mocked.getPastSessions).toHaveBeenLastCalledWith(past.start);
+    expect(await screen.findByText("02.12.2026, 14:02 to 14:22")).toBeOnTheScreen();
+    expect(screen.getByText("03.12.2026, 14:02 to 14:22")).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+  });
+
+  test("the date and time are in the darker brown", async () => {
+    mocked.getPastSessions.mockResolvedValue(pageOf([past]));
+    await show(<PastSessionsScreen />);
+    const when = await screen.findByText("03.12.2026, 14:02 to 14:22");
+    expect(when).toHaveStyle({ color: "#6B3C18" });
+  });
+
   test("says so when there are none yet", async () => {
-    mocked.getPastSessions.mockResolvedValue([]);
+    mocked.getPastSessions.mockResolvedValue(pageOf([]));
     await show(<PastSessionsScreen />);
     expect(await screen.findByText(/No sessions yet/)).toBeOnTheScreen();
   });
 
   test("the Pi out of reach gives a message and a retry that works", async () => {
-    mocked.getPastSessions.mockResolvedValueOnce(null).mockResolvedValueOnce([past]);
+    mocked.getPastSessions.mockResolvedValueOnce(null).mockResolvedValueOnce(pageOf([past]));
     await show(<PastSessionsScreen />);
     expect(await screen.findByText(/Could not reach the Pi/)).toBeOnTheScreen();
     await userEvent.press(screen.getByRole("button", { name: "Try again" }));
@@ -85,7 +117,7 @@ describe("Past sessions", () => {
   });
 
   test("back goes back", async () => {
-    mocked.getPastSessions.mockResolvedValue([]);
+    mocked.getPastSessions.mockResolvedValue(pageOf([]));
     await show(<PastSessionsScreen />);
     await userEvent.press(await screen.findByRole("button", { name: "Back" }));
     expect(router.back).toHaveBeenCalled();

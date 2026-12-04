@@ -208,11 +208,36 @@ describe("past sessions", () => {
     tipReason: "Reason.",
   };
 
-  test("the list comes from the Pi without the running session", async () => {
+  test("the list comes from the Pi without the running session, 10 at a time", async () => {
     fetchMock.mockReturnValue(answer([{ ...ended, id: 5, endedAt: null }, ended]));
-    const past = await load(PI).getPastSessions();
-    expect(fetchMock).toHaveBeenCalledWith(`${PI}/api/sessions`, expect.anything());
-    expect(past?.map((s) => s.id)).toEqual([4]);
+    const page = await load(PI).getPastSessions();
+    expect(fetchMock).toHaveBeenCalledWith(`${PI}/api/sessions?limit=11`, expect.anything());
+    expect(page?.sessions.map((s) => s.id)).toEqual([4]);
+    expect(page?.more).toBe(false);
+  });
+
+  test("the next page starts before the last one shown, also on a Pi that ignores the query", async () => {
+    // 25 sessions one minute apart, newest first, all of them sent back as an older Pi does.
+    const all = Array.from({ length: 25 }, (_, i) => ({
+      ...ended,
+      id: 25 - i,
+      startedAt: NOW - (i + 1) * 60_000,
+      endedAt: NOW - i * 60_000,
+    }));
+    fetchMock.mockReturnValue(answer(all));
+    const api = load(PI);
+    const first = await api.getPastSessions();
+    expect(first?.sessions.map((s) => s.id)).toEqual([25, 24, 23, 22, 21, 20, 19, 18, 17, 16]);
+    expect(first?.more).toBe(true);
+    const second = await api.getPastSessions(first!.next!);
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      `${PI}/api/sessions?limit=11&before=${all[9].startedAt}`,
+      expect.anything(),
+    );
+    expect(second?.sessions[0].id).toBe(15);
+    const third = await api.getPastSessions(second!.next!);
+    expect(third?.sessions.map((s) => s.id)).toEqual([5, 4, 3, 2, 1]);
+    expect(third?.more).toBe(false);
   });
 
   test("one session is fetched by its id", async () => {
