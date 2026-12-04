@@ -47,6 +47,7 @@ beforeEach(() => {
   jest.mocked(useRouter).mockReturnValue(router as never);
   mocked.hasUrl.mockReturnValue(true);
   mocked.subscribeLive.mockReturnValue(() => {});
+  mocked.getDog.mockResolvedValue(sampleDog);
 });
 
 describe("Breakthroughs", () => {
