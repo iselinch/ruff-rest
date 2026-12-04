@@ -37,6 +37,8 @@ Put every call in `mobile/src/api.ts`, so screens never build URLs themselves.
 | `DELETE /api/push/subscribe` | ✅ | Settings | Remove it (notifications turned off) |
 | `GET /api/profile` | ✅ | Profile, Home, Training | The dog's profile (name used in messages) |
 | `PUT /api/profile` | ✅ | Profile ("Edit") | Save the dog's profile |
+| `GET /api/profile/photo` | ✅ | Profile | The dog's photo |
+| `PUT /api/profile/photo` | ✅ | Profile ("Edit") | Save the dog's photo |
 
 ---
 
@@ -284,7 +286,7 @@ The dog's profile as the owner last saved it. One dog per Pi, so there is one pr
 
 ```json
 { "name": "Marta", "fullName": "Marta Fure", "birthday": "2026-02-13", "breed": "Golden Retriever",
-  "motto": "I am my owners 1 dog", "updatedAt": 1796378400000 }
+  "motto": "I am my owners 1 dog", "updatedAt": 1796378400000, "photoUpdatedAt": null }
 ```
 
 `404 PROFILE_NOT_SET` before the first save: the app shows its sample dog until then.
@@ -298,6 +300,19 @@ Body: the same fields without `updatedAt`. Only `name` is required; a missing fi
 characters. The birthday must be a real date that is not in the future.
 Returns `200` with the profile as stored (as `GET`). A wrong value gives `400 INVALID_PROFILE` with
 `field` naming it, e.g. `{ "error": "name is required", "code": "INVALID_PROFILE", "field": "name" }`.
+
+`photoUpdatedAt` is when the photo was last saved, or `null` without a photo. Put it in the photo's address
+(`/api/profile/photo?v=<photoUpdatedAt>`) so the phone never shows an old copy.
+
+### `GET /api/profile/photo` ✅
+
+The photo itself, `image/jpeg` or `image/png`. `404 PHOTO_NOT_SET` before one is saved.
+
+### `PUT /api/profile/photo` ✅
+
+Body `{ "type": "image/jpeg", "data": "<base64>" }` (`image/png` also works), at most 8 MB of image.
+`204 No Content` when saved. `400 INVALID_PHOTO` when it is not a JPEG or PNG, `413 INVALID_PHOTO` when it is
+too big. The app saves the details first, then the photo.
 
 ## Push notifications the Pi sends ✅
 
@@ -329,9 +344,11 @@ Every error has the same shape, with a fixed `code` the app can check and a `mes
 | 400 | `INVALID_PLANNED_MINUTES` | `plannedMinutes` is not a whole number from 1 to 1440 |
 | 400 | `INVALID_PUSH_TOKEN` | Token missing or not an Expo push token |
 | 400 | `INVALID_PLATFORM` | `platform` is not `"android"` or `"ios"` |
+| 400 | `INVALID_PHOTO` | Not a JPEG or PNG, or too big (413) |
 | 400 | `INVALID_PROFILE` | A profile field is missing, too long or not a date. Includes `field` |
 | 400 | `INVALID_JSON` | The body is not valid JSON |
 | 404 | `SESSION_NOT_FOUND` | No session with that id |
+| 404 | `PHOTO_NOT_SET` | `GET /api/profile/photo` before a photo was saved |
 | 404 | `PROFILE_NOT_SET` | `GET /api/profile` before a profile was saved |
 | 404 | `NOT_FOUND` | Unknown path |
 | 409 | `SESSION_ALREADY_RUNNING` | "Leaving now" while a session runs. Includes `sessionId` |
@@ -379,6 +396,7 @@ export interface Snapshot {
 
 export interface Profile {
   name: string; fullName: string; birthday: string | null; breed: string; motto: string; updatedAt: number;
+  photoUpdatedAt: number | null;
 }
 
 export interface ApiError { error: string; code: string; sessionId?: number; field?: string; }

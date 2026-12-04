@@ -19,8 +19,10 @@ import Profile, * as ProfileRoute from "../app/(tabs)/profile";
 import Tips, * as TipsRoute from "../app/(tabs)/tips";
 import Training, * as TrainingRoute from "../app/(tabs)/training";
 import Start, * as StartRoute from "../app/index";
+import * as NotificationsRoute from "../app/notifications";
 import * as PastSessionRoute from "../app/sessions/[id]";
 import * as PastSessionsRoute from "../app/sessions/index";
+import * as TodayRoute from "../app/today";
 
 jest.mock("@/api");
 jest.mock("@expo-google-fonts/inter", () => ({ useFonts: () => [true, null] }));
@@ -65,7 +67,7 @@ test("from Start, through every tab, with a session and back", async () => {
   await tab("Profile");
   expect(await screen.findByText("Marta Fure")).toBeOnTheScreen();
   await tab("Tips");
-  expect(await screen.findByText("Marta has calmed down")).toBeOnTheScreen();
+  expect(await screen.findByText(sampleTip.title)).toBeOnTheScreen();
   expect(screen.getByRole("tab", { name: "Tips", selected: true })).toBeOnTheScreen();
 
   await tab("Home");
@@ -108,6 +110,8 @@ test("every route has the error screen", () => {
     TipsRoute,
     PastSessionsRoute,
     PastSessionRoute,
+    NotificationsRoute,
+    TodayRoute,
   ]) {
     expect(route.ErrorBoundary).toBe(ScreenError);
   }
@@ -135,7 +139,7 @@ test("a screen that breaks shows a retry, and the other tabs keep working", asyn
   expect(screen.getByText("Something went wrong")).toBeOnTheScreen();
 
   await user.press(screen.getByRole("tab", { name: "Tips" }));
-  expect(await screen.findByText("Marta has calmed down")).toBeOnTheScreen();
+  expect(await screen.findByText(sampleTip.title)).toBeOnTheScreen();
 
   broken = false;
   await user.press(screen.getByRole("tab", { name: "Profile" }));

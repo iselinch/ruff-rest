@@ -3,7 +3,10 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import type { ReactElement } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import * as ImagePicker from "expo-image-picker";
+
 import * as api from "@/api";
+import { DogProvider } from "@/DogContext";
 import { LiveProvider } from "@/LiveContext";
 import {
   sampleDog,
@@ -14,20 +17,23 @@ import {
   sampleToday,
 } from "@/sampleData";
 import { SessionProvider } from "@/SessionContext";
-import type { Session, Snapshot } from "@/types";
+import type { PastSession, Session, Snapshot } from "@/types";
 
 import Home from "../app/(tabs)/home";
 import Profile from "../app/(tabs)/profile";
 import Tips from "../app/(tabs)/tips";
 import Training from "../app/(tabs)/training";
 import Start from "../app/index";
+import Notifications from "../app/notifications";
+import Today from "../app/today";
 
 jest.mock("@/api");
+jest.mock("expo-image-picker", () => ({ launchImageLibraryAsync: jest.fn() }));
 jest.mock("expo-router", () => ({ useRouter: jest.fn(), useLocalSearchParams: jest.fn() }));
 const mocked = jest.mocked(api);
 
 const NOW = new Date(2026, 10, 30, 18, 0).getTime();
-const router = { replace: jest.fn(), navigate: jest.fn() };
+const router = { replace: jest.fn(), navigate: jest.fn(), back: jest.fn(), canGoBack: () => true };
 let listener: api.LiveListener | undefined;
 let user: ReturnType<typeof userEvent.setup>;
 
@@ -51,7 +57,9 @@ const show = (ui: ReactElement) =>
   render(
     <SafeAreaProvider initialMetrics={metrics}>
       <LiveProvider>
-        <SessionProvider>{ui}</SessionProvider>
+        <SessionProvider>
+          <DogProvider>{ui}</DogProvider>
+        </SessionProvider>
       </LiveProvider>
     </SafeAreaProvider>,
   );
@@ -273,7 +281,11 @@ describe("Profile editing", () => {
   const field = (label: string) => screen.getByLabelText(label);
 
   test("saves the changes to the Pi and shows them", async () => {
-    mocked.saveDog.mockImplementation(async (input) => ({ ...input, source: "live" }));
+    mocked.saveDog.mockImplementation(async (input) => ({
+      ...input,
+      photoUrl: null,
+      source: "live",
+    }));
     await show(<Profile />);
     await screen.findByText("Marta Fure");
     await edit();
@@ -283,6 +295,7 @@ describe("Profile editing", () => {
     await press("Save");
     expect(mocked.saveDog).toHaveBeenCalledWith(
       expect.objectContaining({ name: "Marta", breed: "Podengo" }),
+      undefined,
     );
     expect(await screen.findByText("Podengo")).toBeOnTheScreen();
     expect(screen.queryByText("Sample data")).not.toBeOnTheScreen();
@@ -322,8 +335,8 @@ describe("Profile editing", () => {
 });
 
 test.each([
-  ["Tips and tricks", "/home"],
-  ["Daily updates", "/training"],
+  ["Tips and tricks", "/tips"],
+  ["Daily updates", "/today"],
   ["Weekly summaries", "/training?range=1w"],
   ["Breakthroughs", "/breakthroughs"],
 ])("Profile's %s button opens %s", async (name, href) => {
@@ -339,9 +352,10 @@ test("Training opens on the week when asked to", async () => {
   expect(mocked.getRange).toHaveBeenCalledWith("1w", expect.any(Number));
 });
 
-test("Tips shows the notifications", async () => {
-  await show(<Tips />);
-  expect(await screen.findByText("Marta has calmed down")).toBeOnTheScreen();
+test("Notifications shows the notifications, with the dog's own name", async () => {
+  mocked.getDog.mockResolvedValue({ ...sampleDog, name: "Pip", source: "live" });
+  await show(<Notifications />);
+  expect(await screen.findByText("Pip has calmed down")).toBeOnTheScreen();
   expect(screen.getByText("Wednesday kl 12.12")).toBeOnTheScreen();
   expect(screen.getAllByText("Sample data")).toHaveLength(4);
 });
@@ -353,4 +367,128 @@ test("the dot is green for simulated data and red without an address", async () 
   mocked.hasUrl.mockReturnValue(false);
   await seconds(1, null);
   expect(screen.getByLabelText("Harness disconnected")).toBeOnTheScreen();
+});
+
+const past = (id: number, startMin: number, tip: Session["tip"]): PastSession => ({
+  id,
+  start: NOW - startMin * 60_000,
+  end: NOW - (startMin - 20) * 60_000,
+  totals: {
+    calmMs: 900_000,
+    restlessMs: 300_000,
+    totalMs: 1_200_000,
+    longestCalmMs: 600_000,
+    calmShare: 0.75,
+  },
+  tip,
+});
+const piTip = (title: string) => ({ title, text: [`Why: ${title}`], source: "live" as const });
+
+describe("Profile changes reach every screen", () => {
+  test("a new name shows on Home at once", async () => {
+    mocked.saveDog.mockImplementation(async (input) => ({
+      ...input,
+      photoUrl: null,
+      source: "live",
+    }));
+    await show(
+      <>
+        <Profile />
+        <Home />
+      </>,
+    );
+    expect(await screen.findByText("Marta was calm for 82 of 130 minutes")).toBeOnTheScreen();
+    await press("Edit my information");
+    await user.clear(screen.getByLabelText("Name"));
+    await user.type(screen.getByLabelText("Name"), "Pip");
+    await press("Save");
+    expect(await screen.findByText("Pip was calm for 82 of 130 minutes")).toBeOnTheScreen();
+  });
+
+  test("a picked photo is shown and sent with the profile", async () => {
+    jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValue({
+      canceled: false,
+      assets: [
+        { uri: "file:///dog.jpg", base64: "/9j/AAA", mimeType: "image/jpeg", width: 3, height: 4 },
+      ],
+    });
+    mocked.saveDog.mockImplementation(async (input) => ({
+      ...input,
+      photoUrl: "https://pi.example/api/profile/photo?v=1",
+      source: "live",
+    }));
+    await show(<Profile />);
+    await screen.findByText("Marta Fure");
+    await press("Edit my information");
+    await press("Add a photo");
+    expect(screen.getByLabelText("The new photo")).toBeOnTheScreen();
+    await press("Save");
+    expect(mocked.saveDog).toHaveBeenCalledWith(expect.objectContaining({ name: "Marta" }), {
+      uri: "file:///dog.jpg",
+      base64: "/9j/AAA",
+      type: "image/jpeg",
+    });
+    expect(await screen.findByLabelText("Photo of Marta")).toHaveProp("source", {
+      uri: "https://pi.example/api/profile/photo?v=1",
+    });
+  });
+});
+
+describe("Tips", () => {
+  test("shows the tip from each session, newest first, then a general tip", async () => {
+    mocked.getPastSessions.mockResolvedValue({
+      sessions: [
+        past(1, 60, piTip("Repeat the same length")),
+        past(2, 300, null),
+        past(3, 600, piTip("Go shorter next time")),
+      ],
+      more: false,
+      next: null,
+    });
+    await show(<Tips />);
+    expect(await screen.findByText("Repeat the same length")).toBeOnTheScreen();
+    expect(screen.getByText("Go shorter next time")).toBeOnTheScreen();
+    expect(screen.getByText(/^Last session, 30\.11\.2026/)).toBeOnTheScreen();
+    expect(screen.getByText(sampleTip.title)).toBeOnTheScreen();
+    expect(screen.getByText(/suggestion, not a diagnosis/)).toBeOnTheScreen();
+    await press("Notifications");
+    expect(router.navigate).toHaveBeenCalledWith("/notifications");
+  });
+
+  test("Home says the tip is from the last session", async () => {
+    mocked.getLastSession.mockResolvedValue({
+      ...sampleLastSession(NOW),
+      tip: piTip("Repeat the same length"),
+    });
+    await show(<Home />);
+    expect(await screen.findByText("From your last session")).toBeOnTheScreen();
+  });
+});
+
+describe("Today", () => {
+  test("adds up today's sessions and lists each with its tip", async () => {
+    mocked.getTodaySessions.mockResolvedValue([
+      past(1, 60, piTip("Repeat the same length")),
+      past(2, 300, null),
+    ]);
+    await show(<Today />);
+    expect(await screen.findByText("2 sessions, 40 minutes alone")).toBeOnTheScreen();
+    expect(screen.getByText("Marta was calm for 30 of 40 minutes")).toBeOnTheScreen();
+    expect(screen.getByText("Longest calm stretch today: 10 minutes")).toBeOnTheScreen();
+    expect(screen.getByText("Tip: Repeat the same length")).toBeOnTheScreen();
+    await user.press(
+      screen.getAllByRole("button", { name: /Marta was calm for 15 of 20 minutes/ })[0],
+    );
+    expect(router.navigate).toHaveBeenCalledWith("/sessions/1");
+  });
+
+  test("says when there is nothing yet, or the Pi is out of reach", async () => {
+    mocked.getTodaySessions.mockResolvedValueOnce([]);
+    await show(<Today />);
+    expect(await screen.findByText(/No alone sessions yet today/)).toBeOnTheScreen();
+    screen.unmount();
+    mocked.getTodaySessions.mockResolvedValueOnce(null);
+    await show(<Today />);
+    expect(await screen.findByText(/Could not reach the Pi/)).toBeOnTheScreen();
+  });
 });

@@ -113,6 +113,17 @@ test('MQTT message in, live state out', async (t) => {
   const profile = await (await fetch(`${base}/api/profile`)).json();
   assert.equal(profile.breed, 'Podengo');
   assert.equal(profile.birthday, '2026-02-13');
+  assert.equal(profile.photoUpdatedAt, null);
+  assert.equal((await fetch(`${base}/api/profile/photo`)).status, 404);
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+  assert.equal((await call('PUT', '/api/profile/photo', { type: 'image/gif', data: 'R0lG' })).status, 400);
+  const big = await call('PUT', '/api/profile/photo', { type: 'image/jpeg', data: 'A'.repeat(13_000_000) });
+  assert.deepEqual([big.status, (await big.json()).code], [413, 'INVALID_PHOTO']);
+  assert.equal((await call('PUT', '/api/profile/photo', { type: 'image/jpeg', data: jpeg.toString('base64') })).status, 204);
+  const photo = await fetch(`${base}/api/profile/photo`);
+  assert.equal(photo.headers.get('content-type'), 'image/jpeg');
+  assert.deepEqual(Buffer.from(await photo.arrayBuffer()), jpeg);
+  assert.equal(typeof (await (await fetch(`${base}/api/profile`)).json()).photoUpdatedAt, 'number');
 
   // Error shape
   const unknown = await fetch(`${base}/api/nope`);

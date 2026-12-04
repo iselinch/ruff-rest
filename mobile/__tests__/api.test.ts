@@ -202,6 +202,7 @@ describe("the dog's profile", () => {
     breed: "Podengo",
     motto: "",
     updatedAt: 1,
+    photoUpdatedAt: null as number | null,
   };
 
   test("comes from the Pi when one is saved there", async () => {
@@ -212,9 +213,61 @@ describe("the dog's profile", () => {
       birthday: "13.02.2026",
       breed: "Podengo",
       motto: "",
+      photoUrl: null,
       source: "live",
     });
     expect(fetchMock.mock.calls[0][0]).toBe(`${PI}/api/profile`);
+  });
+
+  test("a saved photo gets an address that changes with each new photo", async () => {
+    fetchMock.mockReturnValue(answer({ ...stored, photoUpdatedAt: 42 }));
+    expect((await load(PI).getDog()).photoUrl).toBe(`${PI}/api/profile/photo?v=42`);
+  });
+
+  test("a new photo is sent after the details, and the profile read again", async () => {
+    fetchMock
+      .mockReturnValueOnce(answer(stored))
+      .mockReturnValueOnce(
+        Promise.resolve({
+          ok: true,
+          status: 204,
+          json: async () => {
+            throw new Error("empty");
+          },
+        } as unknown as Response),
+      )
+      .mockReturnValueOnce(answer({ ...stored, photoUpdatedAt: 7 }));
+    const input = { name: "Pip", fullName: "", birthday: "", breed: "", motto: "" };
+    const dog = await load(PI).saveDog(input, { base64: "/9j/AAA", type: "image/jpeg" });
+    expect(dog.photoUrl).toBe(`${PI}/api/profile/photo?v=7`);
+    const [url, init] = fetchMock.mock.calls[1];
+    expect(url).toBe(`${PI}/api/profile/photo`);
+    expect(init.method).toBe("PUT");
+    expect(JSON.parse(init.body)).toEqual({ type: "image/jpeg", data: "/9j/AAA" });
+    expect(fetchMock.mock.calls[2][0]).toBe(`${PI}/api/profile`);
+  });
+
+  test("today's sessions are the ended ones that started today", async () => {
+    const base = {
+      durationSeconds: 60,
+      settleSeconds: null,
+      restlessSeconds: 0,
+      longestCalmSeconds: 60,
+      offlineSeconds: 0,
+      tip: null,
+      tipReason: null,
+    };
+    const today = new Date(2026, 10, 30, 9, 0).getTime();
+    fetchMock.mockReturnValue(
+      answer([
+        { ...base, id: 3, startedAt: NOW - 60_000, endedAt: null },
+        { ...base, id: 2, startedAt: today, endedAt: today + 60_000 },
+        { ...base, id: 1, startedAt: today - 86_400_000, endedAt: today - 86_340_000 },
+      ]),
+    );
+    expect((await load(PI).getTodaySessions(NOW))?.map((s) => s.id)).toEqual([2]);
+    fetchMock.mockRejectedValue(new Error("no contact"));
+    expect(await load(PI).getTodaySessions(NOW)).toBeNull();
   });
 
   test("is the sample before the first save or when the Pi is out of reach", async () => {

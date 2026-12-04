@@ -109,6 +109,7 @@ export const sampleDog: Dog = {
   birthday: "13.02.2026",
   breed: "Golden Retriever",
   motto: "I am my owners 1 dog",
+  photoUrl: null,
   source: "sample",
 };
 

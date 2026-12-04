@@ -43,6 +43,12 @@ CREATE TABLE IF NOT EXISTS dog_profile (
   motto      TEXT NOT NULL,
   updated_at INTEGER NOT NULL                 -- ms since 1970 (UTC)
 );
+CREATE TABLE IF NOT EXISTS dog_photo (
+  id         INTEGER PRIMARY KEY CHECK (id = 1), -- one photo, of the one dog
+  type       TEXT NOT NULL,                   -- image/jpeg | image/png
+  data       BLOB NOT NULL,
+  updated_at INTEGER NOT NULL                 -- ms since 1970 (UTC)
+);
 `;
 
 const toSession = (row) =>
@@ -93,7 +99,11 @@ export function openDb(file = 'data/puppy.db') {
     pushGet: db.prepare('SELECT token, created_at FROM push_subscriptions WHERE token = ?'),
     pushDelete: db.prepare('DELETE FROM push_subscriptions WHERE token = ?'),
     pushAll: db.prepare('SELECT token FROM push_subscriptions ORDER BY created_at'),
-    profileGet: db.prepare('SELECT * FROM dog_profile WHERE id = 1'),
+    profileGet: db.prepare(`SELECT dog_profile.*, dog_photo.updated_at AS photo_updated_at
+      FROM dog_profile LEFT JOIN dog_photo ON dog_photo.id = 1 WHERE dog_profile.id = 1`),
+    photoGet: db.prepare('SELECT type, data, updated_at FROM dog_photo WHERE id = 1'),
+    photoSave: db.prepare(`INSERT INTO dog_photo (id, type, data, updated_at) VALUES (1, ?, ?, ?)
+      ON CONFLICT (id) DO UPDATE SET type = excluded.type, data = excluded.data, updated_at = excluded.updated_at`),
     profileSave: db.prepare(`INSERT INTO dog_profile (id, name, full_name, birthday, breed, motto, updated_at)
       VALUES (1, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (id) DO UPDATE SET name = excluded.name, full_name = excluded.full_name,
@@ -140,13 +150,22 @@ export function openDb(file = 'data/puppy.db') {
     /** The dog's profile, or null before the owner has saved one. */
     getProfile() {
       const r = q.profileGet.get();
-      return r ? { name: r.name, fullName: r.full_name, birthday: r.birthday, breed: r.breed, motto: r.motto, updatedAt: r.updated_at } : null;
+      return r
+        ? { name: r.name, fullName: r.full_name, birthday: r.birthday, breed: r.breed, motto: r.motto,
+            updatedAt: r.updated_at, photoUpdatedAt: r.photo_updated_at ?? null }
+        : null;
     },
     /** Store a profile checked by validateProfile (profile.js). Returns it as getProfile does. */
     saveProfile(p, updatedAt) {
       q.profileSave.run(p.name, p.fullName, p.birthday, p.breed, p.motto, updatedAt);
-      return { ...p, updatedAt };
+      return this.getProfile();
     },
+    /** The dog's photo as { type, data: Uint8Array, updatedAt }, or null. */
+    getPhoto() {
+      const r = q.photoGet.get();
+      return r ? { type: r.type, data: r.data, updatedAt: r.updated_at } : null;
+    },
+    savePhoto: (photo, updatedAt) => q.photoSave.run(photo.type, photo.data, updatedAt),
     close: () => db.close(),
   };
 }

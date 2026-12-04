@@ -2,14 +2,12 @@ import { type Href, useRouter } from "expo-router";
 import { type ReactNode, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { getDog } from "@/api";
 import { Icon } from "@/components/Icon";
 import { ProfileForm } from "@/components/ProfileForm";
 import { SampleCaption } from "@/components/SampleCaption";
 import { Screen } from "@/components/Screen";
+import { useDog } from "@/DogContext";
 import { colors, fonts, text } from "@/theme";
-import type { Dog } from "@/types";
-import { useLoaded } from "@/useLoaded";
 
 export { ScreenError as ErrorBoundary } from "@/components/ScreenError";
 
@@ -19,10 +17,8 @@ export { ScreenError as ErrorBoundary } from "@/components/ScreenError";
  */
 export default function Profile() {
   const router = useRouter();
-  const loaded = useLoaded(getDog);
-  const [saved, setSaved] = useState<Dog | null>(null);
+  const { dog, setDog } = useDog();
   const [editing, setEditing] = useState(false);
-  const dog = saved ?? loaded;
   return (
     <Screen title="Profile">
       {dog && (
@@ -50,7 +46,7 @@ export default function Profile() {
               dog={dog}
               onCancel={() => setEditing(false)}
               onSaved={(next) => {
-                setSaved(next);
+                setDog(next);
                 setEditing(false);
               }}
             />
@@ -59,7 +55,9 @@ export default function Profile() {
               <View style={styles.info}>
                 <Image
                   accessibilityLabel={`Photo of ${dog.name}`}
-                  source={require("../../assets/figma/puppy.png")}
+                  source={
+                    dog.photoUrl ? { uri: dog.photoUrl } : require("../../assets/figma/puppy.png")
+                  }
                   style={styles.photo}
                 />
                 <View style={styles.fields}>
@@ -82,15 +80,15 @@ export default function Profile() {
         <View style={styles.choices}>
           <Choice
             label="Tips and tricks"
-            hint="Opens Home with the tip"
-            onPress={() => router.navigate("/home")}
+            hint="Opens the tips"
+            onPress={() => router.navigate("/tips")}
           >
             <Icon name="icontips" width={100} />
           </Choice>
           <Choice
             label="Daily updates"
-            hint="Opens today's training"
-            onPress={() => router.navigate("/training")}
+            hint="Opens what happened today"
+            onPress={() => router.navigate("/today")}
           >
             <Icon name="daily" />
           </Choice>

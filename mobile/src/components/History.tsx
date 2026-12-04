@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { getDog, getRange, getToday } from "../api";
+import { getRange, getToday } from "../api";
 import { dateSpan } from "../format";
 import { useLive } from "../LiveContext";
 import { newest } from "../piSessions";
@@ -16,6 +16,7 @@ import { CardHeading } from "./CardHeading";
 import { DayBars } from "./DayBars";
 import { Screen } from "./Screen";
 import { DogAndPie, SessionCard } from "./SessionCard";
+import { useDog } from "../DogContext";
 
 const RANGES: { range: Range; label: string; spoken: string }[] = [
   { range: "today", label: "Today", spoken: "Today" },
@@ -37,7 +38,7 @@ export function History() {
     setLastAsked(asked);
     if (isRange(asked)) setRange(asked);
   }
-  const name = useLoaded(getDog)?.name ?? "Your dog";
+  const { name } = useDog();
   return (
     <Screen title="History">
       <View style={styles.ranges}>

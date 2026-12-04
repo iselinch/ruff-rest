@@ -4,6 +4,7 @@ import type { ReactElement } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import * as api from "@/api";
+import { DogProvider } from "@/DogContext";
 import { LiveProvider } from "@/LiveContext";
 import { sampleDog, sampleLastSession } from "@/sampleData";
 import type { PastPage, PastSession, Session } from "@/types";
@@ -25,7 +26,9 @@ const metrics = {
 const show = (ui: ReactElement) =>
   render(
     <SafeAreaProvider initialMetrics={metrics}>
-      <LiveProvider>{ui}</LiveProvider>
+      <LiveProvider>
+        <DogProvider>{ui}</DogProvider>
+      </LiveProvider>
     </SafeAreaProvider>,
   );
 

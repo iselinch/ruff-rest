@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
-import { getDog, getLastSession, getTip } from "@/api";
+import { getLastSession, getTip } from "@/api";
 import { PillButton, RoundButton } from "@/components/Buttons";
 import { PlayingDog } from "@/components/PlayingDog";
 import { NewBestsCard } from "@/components/NewBestsCard";
@@ -14,6 +14,7 @@ import { useSession } from "@/SessionContext";
 import { colors } from "@/theme";
 import { useLoaded } from "@/useLoaded";
 import { calmHeadline, sessionMessage, span } from "@/words";
+import { useDog } from "@/DogContext";
 
 export { ScreenError as ErrorBoundary } from "@/components/ScreenError";
 
@@ -21,7 +22,7 @@ export default function Home() {
   const router = useRouter();
   const { dot, now } = useLive();
   const { status, lastSession, play } = useSession();
-  const name = useLoaded(getDog)?.name ?? "Your dog";
+  const { name } = useDog();
   const sampleTip = useLoaded(getTip);
   const running = status !== "idle";
   const stored = useLoaded(() => getLastSession(now), `${dot === "red"} ${running}`);
@@ -55,7 +56,7 @@ export default function Home() {
       {session?.newBests && (
         <NewBestsCard bests={session.newBests} onOpen={() => router.navigate("/breakthroughs")} />
       )}
-      {tip && <TipCard tip={tip} />}
+      {tip && <TipCard tip={tip} when={session?.tip ? "From your last session" : undefined} />}
       <View style={styles.past}>
         <PillButton
           label="Past sessions"

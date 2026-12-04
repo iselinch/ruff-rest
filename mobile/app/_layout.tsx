@@ -11,6 +11,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 
+import { DogProvider } from "@/DogContext";
 import { LiveProvider } from "@/LiveContext";
 import { SessionProvider } from "@/SessionContext";
 
@@ -36,8 +37,10 @@ export default function RootLayout() {
   return (
     <LiveProvider>
       <SessionProvider>
-        <StatusBar style="auto" />
-        <Stack screenOptions={{ headerShown: false }} />
+        <DogProvider>
+          <StatusBar style="auto" />
+          <Stack screenOptions={{ headerShown: false }} />
+        </DogProvider>
       </SessionProvider>
     </LiveProvider>
   );

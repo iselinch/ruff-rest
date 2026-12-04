@@ -1,7 +1,7 @@
 import EventSource from "react-native-sse";
 
 import { dateFromIso, isoFromDate } from "./format";
-import { newestToday, pastFromPi, rangeFromPi, sessionFromPi } from "./piSessions";
+import { newestToday, pastFromPi, rangeFromPi, sessionFromPi, startOfDay } from "./piSessions";
 import {
   sampleDog,
   sampleLastSession,
@@ -15,6 +15,8 @@ import type {
   AppNotification,
   Dog,
   DogInput,
+  PastSession,
+  PhotoInput,
   LongRange,
   Milestones,
   PastPage,
@@ -50,10 +52,11 @@ async function request<T>(
   path: string,
   method: "GET" | "POST" | "PUT" = "GET",
   body?: unknown,
+  timeoutMs = TIMEOUT_MS,
 ): Promise<T> {
   if (!hasUrl()) throw new Error("EXPO_PUBLIC_API_URL is not set");
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => abort.abort(), timeoutMs);
   try {
     const response = await fetch(`${BASE}${path}`, {
       method,
@@ -66,6 +69,7 @@ async function request<T>(
     if (!response.ok) {
       throw new ApiError(response.status, await response.json().catch(() => ({})));
     }
+    if (response.status === 204) return null as T;
     // Throws when it is not JSON, such as the web page of a tunnel that is down.
     return (await response.json()) as T;
   } finally {
@@ -239,6 +243,8 @@ const dogFromPi = (p: PiProfile): Dog => ({
   birthday: p.birthday ? dateFromIso(p.birthday) : "",
   breed: p.breed,
   motto: p.motto,
+  // The time makes a new address after each change, so the phone does not show an old copy.
+  photoUrl: p.photoUpdatedAt === null ? null : `${BASE}/api/profile/photo?v=${p.photoUpdatedAt}`,
   source: "live",
 });
 
@@ -254,12 +260,30 @@ export async function getDog(): Promise<Dog> {
 /** Thrown by saveDog when the birthday is not a date, before anything is sent. */
 export class InvalidBirthday extends Error {}
 
-/** Saves the profile on the Pi and returns it as stored there. */
-export async function saveDog(input: DogInput): Promise<Dog> {
+/** Saves the profile, and the new photo if one was picked, on the Pi. Returns the profile as stored there. */
+export async function saveDog(input: DogInput, photo?: PhotoInput): Promise<Dog> {
   const typed = input.birthday.trim();
   const birthday = typed === "" ? null : isoFromDate(typed);
   if (birthday === null && typed !== "") throw new InvalidBirthday(typed);
-  return dogFromPi(await request<PiProfile>("/api/profile", "PUT", { ...input, birthday }));
+  const saved = await request<PiProfile>("/api/profile", "PUT", { ...input, birthday });
+  if (!photo) return dogFromPi(saved);
+  await request<null>(
+    "/api/profile/photo",
+    "PUT",
+    { type: photo.type, data: photo.base64 },
+    30_000,
+  );
+  return dogFromPi(await request<PiProfile>("/api/profile"));
+}
+
+/** The sessions that ended today, newest first. Null when the Pi cannot be reached. */
+export async function getTodaySessions(now: number): Promise<PastSession[] | null> {
+  try {
+    const all = await request<PiSession[]>("/api/sessions?limit=100");
+    return pastFromPi(all.filter((s) => s.startedAt >= startOfDay(now)));
+  } catch {
+    return null;
+  }
 }
 
 // ---------- personal bests ----------

@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { getDog, getSession } from "@/api";
+import { getSession } from "@/api";
 import { PillButton } from "@/components/Buttons";
 import { NewBestsCard } from "@/components/NewBestsCard";
 import { Screen } from "@/components/Screen";
@@ -12,6 +12,7 @@ import { date } from "@/format";
 import { colors, text } from "@/theme";
 import { useLoaded } from "@/useLoaded";
 import { calmHeadline, sessionMessage, span } from "@/words";
+import { useDog } from "@/DogContext";
 
 export { ScreenError as ErrorBoundary } from "@/components/ScreenError";
 
@@ -20,7 +21,7 @@ export default function PastSession() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [attempt, setAttempt] = useState(0);
-  const name = useLoaded(getDog)?.name ?? "Your dog";
+  const { name } = useDog();
   const loaded = useLoaded(
     async () => ({ session: await getSession(Number(id)) }),
     `${id} ${attempt}`,

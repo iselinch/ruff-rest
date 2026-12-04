@@ -5,6 +5,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import * as api from "@/api";
 import { NewBestsCard } from "@/components/NewBestsCard";
+import { DogProvider } from "@/DogContext";
 import { LiveProvider } from "@/LiveContext";
 import { milestoneLine } from "@/milestoneWords";
 import { sampleDog, sampleLastSession, sampleMilestones, sampleTip } from "@/sampleData";
@@ -26,7 +27,9 @@ const metrics = {
 const show = (ui: ReactElement) =>
   render(
     <SafeAreaProvider initialMetrics={metrics}>
-      <LiveProvider>{ui}</LiveProvider>
+      <LiveProvider>
+        <DogProvider>{ui}</DogProvider>
+      </LiveProvider>
     </SafeAreaProvider>,
   );
 
@@ -44,6 +47,7 @@ beforeEach(() => {
   jest.mocked(useRouter).mockReturnValue(router as never);
   mocked.hasUrl.mockReturnValue(true);
   mocked.subscribeLive.mockReturnValue(() => {});
+  mocked.getDog.mockResolvedValue(sampleDog);
 });
 
 describe("Breakthroughs", () => {
