@@ -1,5 +1,5 @@
 import { act, render, screen, userEvent } from "@testing-library/react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import type { ReactElement } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -23,7 +23,7 @@ import Training from "../app/(tabs)/training";
 import Start from "../app/index";
 
 jest.mock("@/api");
-jest.mock("expo-router", () => ({ useRouter: jest.fn() }));
+jest.mock("expo-router", () => ({ useRouter: jest.fn(), useLocalSearchParams: jest.fn() }));
 const mocked = jest.mocked(api);
 
 const NOW = new Date(2026, 10, 30, 18, 0).getTime();
@@ -79,6 +79,7 @@ beforeEach(() => {
   user = userEvent.setup();
   jest.resetAllMocks();
   jest.mocked(useRouter).mockReturnValue(router as never);
+  jest.mocked(useLocalSearchParams).mockReturnValue({});
   mocked.hasUrl.mockReturnValue(true);
   mocked.subscribeLive.mockImplementation((l) => {
     listener = l;
@@ -253,6 +254,77 @@ test("Profile shows the dog and says it is sample data", async () => {
   expect(await screen.findByText("Marta Fure")).toBeOnTheScreen();
   expect(screen.getByText("Golden Retriever")).toBeOnTheScreen();
   expect(screen.getByText("Sample data")).toBeOnTheScreen();
+});
+
+describe("Profile editing", () => {
+  const edit = () => press("Edit my information");
+  const field = (label: string) => screen.getByLabelText(label);
+
+  test("saves the changes to the Pi and shows them", async () => {
+    mocked.saveDog.mockImplementation(async (input) => ({ ...input, source: "live" }));
+    await show(<Profile />);
+    await screen.findByText("Marta Fure");
+    await edit();
+    expect(field("Breed")).toHaveDisplayValue("Golden Retriever");
+    await user.clear(field("Breed"));
+    await user.type(field("Breed"), "Podengo");
+    await press("Save");
+    expect(mocked.saveDog).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Marta", breed: "Podengo" }),
+    );
+    expect(await screen.findByText("Podengo")).toBeOnTheScreen();
+    expect(screen.queryByText("Sample data")).not.toBeOnTheScreen();
+    expect(screen.queryByLabelText("Breed")).not.toBeOnTheScreen();
+  });
+
+  test("cancel keeps the old profile and sends nothing", async () => {
+    await show(<Profile />);
+    await screen.findByText("Marta Fure");
+    await edit();
+    await user.clear(field("Breed"));
+    await press("Cancel");
+    expect(screen.getByText("Golden Retriever")).toBeOnTheScreen();
+    expect(mocked.saveDog).not.toHaveBeenCalled();
+  });
+
+  test("an empty name is not sent", async () => {
+    await show(<Profile />);
+    await screen.findByText("Marta Fure");
+    await edit();
+    await user.clear(field("Name"));
+    await press("Save");
+    expect(screen.getByRole("alert")).toHaveTextContent("Write a name for your dog.");
+    expect(mocked.saveDog).not.toHaveBeenCalled();
+  });
+
+  test("says so when the Pi cannot be reached, and keeps what was typed", async () => {
+    mocked.saveDog.mockRejectedValue(new Error("no contact"));
+    await show(<Profile />);
+    await screen.findByText("Marta Fure");
+    await edit();
+    await user.type(field("Motto"), "!");
+    await press("Save");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Can't reach the harness hub/);
+    expect(field("Motto")).toHaveDisplayValue("I am my owners 1 dog!");
+  });
+});
+
+test.each([
+  ["Tips and tricks", "/home"],
+  ["Daily updates", "/training"],
+  ["Weekly summaries", "/training?range=1w"],
+  ["Breakthroughs", "/tips"],
+])("Profile's %s button opens %s", async (name, href) => {
+  await show(<Profile />);
+  await press(name);
+  expect(router.navigate).toHaveBeenCalledWith(href);
+});
+
+test("Training opens on the week when asked to", async () => {
+  jest.mocked(useLocalSearchParams).mockReturnValue({ range: "1w" });
+  await show(<Training />);
+  expect(await screen.findByRole("tab", { name: "One week", selected: true })).toBeOnTheScreen();
+  expect(mocked.getRange).toHaveBeenCalledWith("1w", expect.any(Number));
 });
 
 test("Tips shows the notifications", async () => {

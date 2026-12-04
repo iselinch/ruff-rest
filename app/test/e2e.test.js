@@ -104,6 +104,16 @@ test('MQTT message in, live state out', async (t) => {
   assert.equal((await post('/api/push/subscribe', { token, platform: 'android' })).status, 200);
   assert.deepEqual(app.db.pushTokens(), [token]);
 
+  // The dog's profile
+  assert.equal((await fetch(`${base}/api/profile`)).status, 404);
+  const noName = await call('PUT', '/api/profile', { name: '' });
+  assert.deepEqual(await noName.json(), { error: 'name is required', code: 'INVALID_PROFILE', field: 'name' });
+  const saved = await call('PUT', '/api/profile', { name: 'Marta', breed: 'Podengo', birthday: '2026-02-13' });
+  assert.equal(saved.status, 200);
+  const profile = await (await fetch(`${base}/api/profile`)).json();
+  assert.equal(profile.breed, 'Podengo');
+  assert.equal(profile.birthday, '2026-02-13');
+
   // Error shape
   const unknown = await fetch(`${base}/api/nope`);
   assert.deepEqual([unknown.status, (await unknown.json()).code], [404, 'NOT_FOUND']);

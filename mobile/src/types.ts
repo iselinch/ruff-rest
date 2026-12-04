@@ -72,12 +72,27 @@ export interface RangeHistory {
 }
 
 export interface Dog {
+  /** Short name used in sentences, such as "Marta was calm". */
   name: string;
   fullName: string;
+  /** "13.02.2026", or "" when not given. */
   birthday: string;
   breed: string;
   motto: string;
   source: Source;
+}
+
+/** What the owner fills in on the Profile screen. The birthday is as typed, "13.02.2026". */
+export type DogInput = Omit<Dog, "source">;
+
+/** The profile as the Pi stores it (GET and PUT /api/profile). */
+export interface PiProfile {
+  name: string;
+  fullName: string;
+  birthday: string | null;
+  breed: string;
+  motto: string;
+  updatedAt: number;
 }
 
 export interface AppNotification {

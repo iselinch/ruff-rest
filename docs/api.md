@@ -34,6 +34,8 @@ Put every call in `mobile/src/api.ts`, so screens never build URLs themselves.
 | `GET /api/rules` | ✅ | Report (small print), exam demo | The current placeholder thresholds |
 | `POST /api/push/subscribe` | ✅ | Settings | Store this phone's Expo push token |
 | `DELETE /api/push/subscribe` | ✅ | Settings | Remove it (notifications turned off) |
+| `GET /api/profile` | ✅ | Profile, Home, Training | The dog's profile (name used in messages) |
+| `PUT /api/profile` | ✅ | Profile ("Edit") | Save the dog's profile |
 
 ---
 
@@ -233,6 +235,27 @@ left out; anything else gives `400 INVALID_PLATFORM`.
 
 Body `{ "token": "ExponentPushToken[…]" }`. `204 No Content`, also if the token was not stored.
 
+### `GET /api/profile` ✅
+
+The dog's profile as the owner last saved it. One dog per Pi, so there is one profile.
+
+```json
+{ "name": "Marta", "fullName": "Marta Fure", "birthday": "2026-02-13", "breed": "Golden Retriever",
+  "motto": "I am my owners 1 dog", "updatedAt": 1796378400000 }
+```
+
+`404 PROFILE_NOT_SET` before the first save: the app shows its sample dog until then.
+`name` is the short name used in sentences ("Marta was calm"). `birthday` is `YYYY-MM-DD` or `null`;
+the other fields are text and may be `""`.
+
+### `PUT /api/profile` ✅
+
+Body: the same fields without `updatedAt`. Only `name` is required; a missing field is saved as `""`
+(`birthday` as `null`). Text is trimmed. Limits: `name` 30, `fullName` 60, `breed` 40, `motto` 120
+characters. The birthday must be a real date that is not in the future.
+Returns `200` with the profile as stored (as `GET`). A wrong value gives `400 INVALID_PROFILE` with
+`field` naming it, e.g. `{ "error": "name is required", "code": "INVALID_PROFILE", "field": "name" }`.
+
 ## Push notifications the Pi sends ✅
 
 Sent through `expo-server-sdk` to every stored token. The `data` part tells the app where to go when the
@@ -263,8 +286,10 @@ Every error has the same shape, with a fixed `code` the app can check and a `mes
 | 400 | `INVALID_PLANNED_MINUTES` | `plannedMinutes` is not a whole number from 1 to 1440 |
 | 400 | `INVALID_PUSH_TOKEN` | Token missing or not an Expo push token |
 | 400 | `INVALID_PLATFORM` | `platform` is not `"android"` or `"ios"` |
+| 400 | `INVALID_PROFILE` | A profile field is missing, too long or not a date. Includes `field` |
 | 400 | `INVALID_JSON` | The body is not valid JSON |
 | 404 | `SESSION_NOT_FOUND` | No session with that id |
+| 404 | `PROFILE_NOT_SET` | `GET /api/profile` before a profile was saved |
 | 404 | `NOT_FOUND` | Unknown path |
 | 409 | `SESSION_ALREADY_RUNNING` | "Leaving now" while a session runs. Includes `sessionId` |
 | 409 | `SESSION_ALREADY_ENDED` | "I'm home" on a session that has ended |
@@ -305,7 +330,11 @@ export interface Snapshot {
   history?: HistoryPoint[]; // only from GET /api/state and the first SSE event
 }
 
-export interface ApiError { error: string; code: string; sessionId?: number; }
+export interface Profile {
+  name: string; fullName: string; birthday: string | null; breed: string; motto: string; updatedAt: number;
+}
+
+export interface ApiError { error: string; code: string; sessionId?: number; field?: string; }
 
 export type PushData =
   | { type: 'restless_alert'; sessionId: number }
