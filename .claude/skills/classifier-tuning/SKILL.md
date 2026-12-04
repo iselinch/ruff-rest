@@ -16,8 +16,8 @@ Session logic (only between "Leaving now" and "I'm home"):
 | Name | Placeholder | Meaning |
 |---|---|---|
 | `ACTIVITY_THRESHOLD_MG` | 60 | restless above this |
-| `RESTLESS_EPISODE_S` (N) | 10 | restless this many seconds in a row = one episode |
-| `SETTLE_CALM_MIN` (M) | 3 | first calm stretch this long = "settled" |
+| `RESTLESS_EPISODE_S` (N) | 30 | restless this many seconds in a row = one episode |
+| `SETTLE_CALM_MIN` (M) | 2 | first calm stretch this long = "settled" (movement under 15 s, `CALM_BREAK_SECONDS`, does not break it) |
 | `ALERT_RESTLESS_MIN` (K) | 5 | restless this long in a row → push alert |
 | `ALERT_COOLDOWN_MIN` | 10 | no second alert within this time |
 
