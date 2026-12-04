@@ -5,6 +5,7 @@ import type {
   Dog,
   DogState,
   LongRange,
+  Milestones,
   Pattern,
   RangeHistory,
   Segment,
@@ -131,3 +132,59 @@ export const sampleNotifications: AppNotification[] = [
   personalBest("3"),
   personalBest("4"),
 ];
+
+const nov = (day: number, hour: number, minute: number) =>
+  new Date(2026, 10, day, hour, minute).getTime();
+
+export const sampleMilestones: Milestones = {
+  bests: {
+    homeAlone: { seconds: 45 * 60, sessionId: 3, at: nov(18, 12, 54) },
+    longestRest: { seconds: 41 * 60, sessionId: 3, at: nov(18, 12, 54) },
+    fastestSettle: { seconds: 4 * 60, sessionId: 2, at: nov(16, 10, 30) },
+  },
+  updates: [
+    {
+      kind: "homeAlone",
+      seconds: 45 * 60,
+      previousSeconds: 30 * 60,
+      sessionId: 3,
+      at: nov(18, 12, 54),
+    },
+    {
+      kind: "longestRest",
+      seconds: 41 * 60,
+      previousSeconds: 22 * 60,
+      sessionId: 3,
+      at: nov(18, 12, 54),
+    },
+    {
+      kind: "fastestSettle",
+      seconds: 4 * 60,
+      previousSeconds: 7 * 60,
+      sessionId: 2,
+      at: nov(16, 10, 30),
+    },
+    {
+      kind: "homeAlone",
+      seconds: 30 * 60,
+      previousSeconds: null,
+      sessionId: 1,
+      at: nov(14, 9, 40),
+    },
+    {
+      kind: "longestRest",
+      seconds: 22 * 60,
+      previousSeconds: null,
+      sessionId: 1,
+      at: nov(14, 9, 40),
+    },
+    {
+      kind: "fastestSettle",
+      seconds: 7 * 60,
+      previousSeconds: null,
+      sessionId: 1,
+      at: nov(14, 9, 40),
+    },
+  ],
+  source: "sample",
+};

@@ -319,7 +319,7 @@ test.each([
   ["Tips and tricks", "/home"],
   ["Daily updates", "/training"],
   ["Weekly summaries", "/training?range=1w"],
-  ["Breakthroughs", "/tips"],
+  ["Breakthroughs", "/breakthroughs"],
 ])("Profile's %s button opens %s", async (name, href) => {
   await show(<Profile />);
   await press(name);

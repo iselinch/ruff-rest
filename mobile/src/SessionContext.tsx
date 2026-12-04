@@ -122,8 +122,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // The Pi kept counting during a pause, so its numbers and tip do not fit a paused session.
     const applyReport = (report: Session) => {
       if (!session || wasPaused) return;
-      const { totals, settledAt, tip } = report;
-      setLastSession((last) => (last === session ? { ...session, totals, settledAt, tip } : last));
+      const { totals, settledAt, tip, newBests } = report;
+      setLastSession((last) =>
+        last === session ? { ...session, totals, settledAt, tip, newBests } : last,
+      );
     };
     if (running.piId !== null) endOnPi(running.piId, applyReport);
     else

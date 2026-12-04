@@ -52,6 +52,8 @@ export interface Session {
   source: Source;
   /** The Pi's next-step tip. Null when there is none to show. */
   tip: Tip | null;
+  /** Personal bests the Pi says this session set or beat. Empty or missing when none. */
+  newBests?: Milestone[];
 }
 
 /** One ended session from the Pi, as a row in the list of past sessions. */
@@ -148,10 +150,35 @@ export interface PiSession {
   tip: string | null;
   tipReason: string | null;
   timeline?: PiMinute[];
+  /** Only on one session's report: the personal bests it set or beat. */
+  newBests?: Milestone[];
 }
 
 export interface PiMinute {
   minuteStart: number;
   restlessSeconds: number;
   dataSeconds: number;
+}
+
+// ---------- personal bests (GET /api/milestones) ----------
+
+export type MilestoneKind = "homeAlone" | "longestRest" | "fastestSettle";
+
+export interface Best {
+  seconds: number;
+  sessionId: number;
+  at: number;
+}
+
+/** A time a best was set (previousSeconds null) or beaten. */
+export interface Milestone extends Best {
+  kind: MilestoneKind;
+  previousSeconds: number | null;
+}
+
+export interface Milestones {
+  bests: Record<MilestoneKind, Best | null>;
+  /** Newest first. */
+  updates: Milestone[];
+  source: Source;
 }

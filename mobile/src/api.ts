@@ -5,6 +5,7 @@ import { newestToday, pastFromPi, rangeFromPi, sessionFromPi } from "./piSession
 import {
   sampleDog,
   sampleLastSession,
+  sampleMilestones,
   sampleNotifications,
   sampleRange,
   sampleTip,
@@ -15,6 +16,7 @@ import type {
   Dog,
   DogInput,
   LongRange,
+  Milestones,
   PastPage,
   PiProfile,
   PiSession,
@@ -258,6 +260,17 @@ export async function saveDog(input: DogInput): Promise<Dog> {
   const birthday = typed === "" ? null : isoFromDate(typed);
   if (birthday === null && typed !== "") throw new InvalidBirthday(typed);
   return dogFromPi(await request<PiProfile>("/api/profile", "PUT", { ...input, birthday }));
+}
+
+// ---------- personal bests ----------
+
+/** The Pi's personal bests, or the sample when the Pi is out of reach. */
+export async function getMilestones(): Promise<Milestones> {
+  try {
+    return { ...(await request<Omit<Milestones, "source">>("/api/milestones")), source: "live" };
+  } catch {
+    return sampleMilestones;
+  }
 }
 
 // ---------- not on the Pi yet ----------

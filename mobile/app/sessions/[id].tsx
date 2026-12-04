@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { getDog, getSession } from "@/api";
 import { PillButton } from "@/components/Buttons";
+import { NewBestsCard } from "@/components/NewBestsCard";
 import { Screen } from "@/components/Screen";
 import { SessionCard } from "@/components/SessionCard";
 import { TipCard } from "@/components/TipCard";
@@ -56,6 +57,12 @@ export default function PastSession() {
             source={session.source}
             message={sessionMessage(session)}
           />
+          {session.newBests && (
+            <NewBestsCard
+              bests={session.newBests}
+              onOpen={() => router.navigate("/breakthroughs")}
+            />
+          )}
           {session.tip && (
             <>
               <TipCard tip={session.tip} />
