@@ -15,6 +15,8 @@ export const colors = {
   peach: "#F7DAC4",
   brown: "#513016",
   midBrown: "#8A5226",
+  /** Dates and times on the cards: a little darker than midBrown, so they are easier to read. */
+  dateBrown: "#6B3C18",
   rangeBar: "#838094",
   circle: "#D9D9D9",
   rangeText: "#FBFBFE",

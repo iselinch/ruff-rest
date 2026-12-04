@@ -54,6 +54,22 @@ export interface Session {
   tip: Tip | null;
 }
 
+/** One ended session from the Pi, as a row in the list of past sessions. */
+export interface PastSession {
+  id: number;
+  start: number;
+  end: number;
+  totals: Totals;
+  tip: Tip | null;
+}
+
+/** One page of past sessions. `next` goes in `before` to get the page after it. */
+export interface PastPage {
+  sessions: PastSession[];
+  more: boolean;
+  next: number | null;
+}
+
 export type Range = "today" | "1w" | "4w" | "3m";
 export type LongRange = Exclude<Range, "today">;
 

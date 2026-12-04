@@ -88,8 +88,8 @@ export class Sessions extends EventEmitter {
     return { ...s, active: s.endedAt === null, timeline: this.db.minutes(id) };
   }
 
-  list() {
-    return this.db.listSessions();
+  list(options) {
+    return this.db.listSessions(options);
   }
 
   lastEnded() {

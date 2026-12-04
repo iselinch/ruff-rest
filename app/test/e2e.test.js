@@ -158,4 +158,10 @@ test('MQTT message in, live state out', async (t) => {
   const list = await (await fetch(`${base}/api/sessions`)).json();
   assert.equal(list.length, 1);
   assert.equal(list[0].tip, report.tip);
+  const older = await (await fetch(`${base}/api/sessions?limit=1&before=${list[0].startedAt}`)).json();
+  assert.deepEqual(older, []);
+  const badLimit = await fetch(`${base}/api/sessions?limit=0`);
+  assert.deepEqual([badLimit.status, (await badLimit.json()).code], [400, 'INVALID_LIMIT']);
+  const badBefore = await fetch(`${base}/api/sessions?before=yesterday`);
+  assert.deepEqual([badBefore.status, (await badBefore.json()).code], [400, 'INVALID_BEFORE']);
 });

@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -11,6 +11,7 @@ import { colors, text } from "../theme";
 import type { LongRange, Range } from "../types";
 import { useLoaded } from "../useLoaded";
 import { calmHeadline, sessionMessage, span } from "../words";
+import { PillButton } from "./Buttons";
 import { CardHeading } from "./CardHeading";
 import { DayBars } from "./DayBars";
 import { Screen } from "./Screen";
@@ -26,6 +27,7 @@ const RANGES: { range: Range; label: string; spoken: string }[] = [
 const isRange = (value: unknown): value is Range => RANGES.some((r) => r.range === value);
 
 export function History() {
+  const router = useRouter();
   // The Profile screen's "Weekly summaries" opens this with ?range=1w.
   const { range: asked } = useLocalSearchParams<{ range?: string }>();
   const [range, setRange] = useState<Range>(isRange(asked) ? asked : "today");
@@ -56,6 +58,13 @@ export function History() {
         ))}
       </View>
       {range === "today" ? <Today name={name} /> : <Longer key={range} name={name} range={range} />}
+      <View style={styles.past}>
+        <PillButton
+          label="Past sessions"
+          color={colors.overviewButton}
+          onPress={() => router.navigate("/sessions")}
+        />
+      </View>
     </Screen>
   );
 }
@@ -115,5 +124,6 @@ const styles = StyleSheet.create({
   range: { minHeight: 40, minWidth: 48, alignItems: "center", justifyContent: "center" },
   rangeText: { color: colors.rangeText },
   chosen: { textDecorationLine: "underline" },
+  past: { alignItems: "center", paddingVertical: 4 },
   card: { backgroundColor: colors.historyCard, borderRadius: 10, padding: 14, gap: 20 },
 });

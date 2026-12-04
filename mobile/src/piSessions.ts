@@ -1,5 +1,13 @@
 import { minutesToSegments } from "./segments";
-import type { LongRange, PiSession, RangeHistory, Session, Tip, Totals } from "./types";
+import type {
+  LongRange,
+  PastSession,
+  PiSession,
+  RangeHistory,
+  Session,
+  Tip,
+  Totals,
+} from "./types";
 
 // Turns the Pi's session records into what the screens show. The numbers are the Pi's own.
 
@@ -102,4 +110,18 @@ export function rangeFromPi(
     pattern: "usual",
     source: "live",
   };
+}
+
+/** The sessions that have ended, newest first, for the list of past sessions. */
+export function pastFromPi(sessions: PiSession[]): PastSession[] {
+  return sessions
+    .filter((s): s is PiSession & { endedAt: number } => s.endedAt !== null)
+    .sort((a, b) => b.startedAt - a.startedAt)
+    .map((s) => ({
+      id: s.id,
+      start: s.startedAt,
+      end: s.endedAt,
+      totals: totalsFromPi(s),
+      tip: tipFromPi(s),
+    }));
 }

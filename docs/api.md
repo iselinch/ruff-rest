@@ -29,7 +29,7 @@ Put every call in `mobile/src/api.ts`, so screens never build URLs themselves.
 | `GET /api/live` | ✅ | While away, Home | Server-Sent Events: a new snapshot on every change (about once a second) |
 | `POST /api/sessions/start` | ✅ | Home ("Leaving now") | Start a training session |
 | `POST /api/sessions/:id/end` | ✅ | While away ("I'm home") | End it; returns the report and tip |
-| `GET /api/sessions` | ✅ | History | Past sessions, newest first |
+| `GET /api/sessions` | ✅ | History, Past sessions | Past sessions, newest first, 10 at a time with `limit` and `before` |
 | `GET /api/sessions/:id` | ✅ | Report | One session with its per-minute timeline |
 | `GET /api/rules` | ✅ | Report (small print), exam demo | The current placeholder thresholds |
 | `POST /api/push/subscribe` | ✅ | Settings | Store this phone's Expo push token |
@@ -160,8 +160,16 @@ Errors: `404 SESSION_NOT_FOUND`, `409 SESSION_ALREADY_ENDED`.
 
 ### `GET /api/sessions` ✅
 
-`200` with an array of **Session**, newest first, at most 100. A running session is included with
-`endedAt: null`.
+`200` with an array of **Session**, newest first. A running session is included with `endedAt: null`.
+Every session stays stored on the Pi; these query values only choose which ones come back:
+
+| Query | Meaning |
+|---|---|
+| `limit` | How many, 1 to 100. Default 100. The app's Past sessions screen asks for 10 |
+| `before` | Only sessions that started before this time (ms). Send the `startedAt` of the last one you have to get the next page |
+
+`GET /api/sessions?limit=10` gives the 10 newest; `GET /api/sessions?limit=10&before=1795438800000` the 10 before
+those. Fewer than `limit` back means there are no more. Errors: `400 INVALID_LIMIT`, `400 INVALID_BEFORE`.
 
 ### `GET /api/sessions/:id` ✅
 

@@ -106,6 +106,12 @@ describe("Start", () => {
 });
 
 describe("Home", () => {
+  test("Past sessions opens the list of past sessions", async () => {
+    await show(<Home />);
+    await press("Past sessions");
+    expect(router.navigate).toHaveBeenCalledWith("/sessions");
+  });
+
   test("shows the last session, its message and the tip, and says it is sample data", async () => {
     await show(<Home />);
     expect(await screen.findByText("Marta was calm for 82 of 130 minutes")).toBeOnTheScreen();

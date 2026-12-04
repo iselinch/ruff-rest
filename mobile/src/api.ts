@@ -1,7 +1,7 @@
 import EventSource from "react-native-sse";
 
 import { dateFromIso, isoFromDate } from "./format";
-import { newestToday, rangeFromPi, sessionFromPi } from "./piSessions";
+import { newestToday, pastFromPi, rangeFromPi, sessionFromPi } from "./piSessions";
 import {
   sampleDog,
   sampleLastSession,
@@ -15,6 +15,7 @@ import type {
   Dog,
   DogInput,
   LongRange,
+  PastPage,
   PiProfile,
   PiSession,
   RangeHistory,
@@ -194,6 +195,38 @@ export async function getRange(range: LongRange, now: number): Promise<RangeHist
     // The Pi is out of reach: show the sample.
   }
   return sampleRange(range, now);
+}
+
+export const PAGE_SIZE = 10;
+
+/**
+ * Up to 10 ended sessions, newest first, that started before `before` (all when it is left out).
+ * Null when the Pi cannot be reached. Asks for one more than it shows, to know if there are more.
+ * An older Pi that ignores `limit` and `before` gives the same result, because they are applied here too.
+ */
+export async function getPastSessions(before?: number): Promise<PastPage | null> {
+  const query = `?limit=${PAGE_SIZE + 1}${before === undefined ? "" : `&before=${before}`}`;
+  try {
+    const all = await request<PiSession[]>(`/api/sessions${query}`);
+    const fitting = all.filter((s) => before === undefined || s.startedAt < before);
+    const page = fitting.slice(0, PAGE_SIZE);
+    return {
+      sessions: pastFromPi(page),
+      more: fitting.length > PAGE_SIZE,
+      next: page.at(-1)?.startedAt ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** One session with its timeline. Null when the Pi cannot be reached or does not have it. */
+export async function getSession(id: number): Promise<Session | null> {
+  try {
+    return sessionFromPi(await request<PiSession>(`/api/sessions/${id}`));
+  } catch {
+    return null;
+  }
 }
 
 // ---------- the dog's profile ----------

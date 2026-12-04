@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
 import { getDog, getLastSession, getTip } from "@/api";
-import { RoundButton } from "@/components/Buttons";
+import { PillButton, RoundButton } from "@/components/Buttons";
 import { PlayingDog } from "@/components/PlayingDog";
 import { Screen } from "@/components/Screen";
 import { SessionCard } from "@/components/SessionCard";
@@ -10,6 +10,7 @@ import { TipCard } from "@/components/TipCard";
 import { useLive } from "@/LiveContext";
 import { newest } from "@/piSessions";
 import { useSession } from "@/SessionContext";
+import { colors } from "@/theme";
 import { useLoaded } from "@/useLoaded";
 import { calmHeadline, sessionMessage, span } from "@/words";
 
@@ -51,6 +52,13 @@ export default function Home() {
         />
       )}
       {tip && <TipCard tip={tip} />}
+      <View style={styles.past}>
+        <PillButton
+          label="Past sessions"
+          color={colors.overviewButton}
+          onPress={() => router.navigate("/sessions")}
+        />
+      </View>
       <View style={styles.play}>
         <RoundButton
           icon="play"
@@ -65,4 +73,5 @@ export default function Home() {
 
 const styles = StyleSheet.create({
   play: { alignItems: "center" },
+  past: { alignItems: "center", paddingVertical: 4 },
 });
