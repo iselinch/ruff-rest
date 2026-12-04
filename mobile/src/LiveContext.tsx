@@ -48,7 +48,6 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const dot = dotStatus({
     hasUrl: hasUrl(),
     streamOpen: feed.streamOpen,
-    sinceChangeMs: time - feed.changedAt,
     lastEventAgeMs,
     snapshot: feed.snapshot,
   });
