@@ -108,8 +108,8 @@ What the While away screen shows.
 |---|---|
 | `plannedMinutes` | What the owner planned, or `null` |
 | `elapsedSeconds` | Time since "Leaving now". The app may also count up locally between updates from `startedAt` |
-| `settled` | `true` once the puppy has had one calm stretch of at least M minutes (placeholder: 3) |
-| `restlessEpisodes` | Restless spells of at least N seconds in a row (placeholder: 10 s) |
+| `settled` | `true` once the puppy has had one calm stretch of at least M minutes (placeholder: 2). Movement shorter than 15 s does not break a calm stretch |
+| `restlessEpisodes` | Restless spells of at least N seconds in a row (placeholder: 30 s) |
 | `lastRestlessAt` | When the last restless spell was seen, or `null` |
 | `restlessRunSeconds` | How long the current restless stretch has lasted, `0` if not restless now |
 | `alerts` | Alerts sent so far this session |
@@ -255,7 +255,7 @@ The current thresholds. **All are placeholders** until they have a source.
 
 ```json
 {
-  "episodeMinSeconds": 10, "settleCalmSeconds": 180, "alertAfterSeconds": 300, "alertCooldownSeconds": 600,
+  "episodeMinSeconds": 30, "settleCalmSeconds": 120, "calmBreakSeconds": 15, "alertAfterSeconds": 300, "alertCooldownSeconds": 600,
   "longerMaxSettleSeconds": 300, "longerMaxRestlessShare": 0.1, "shorterMinRestlessShare": 0.5, "minDataShare": 0.5
 }
 ```

@@ -103,6 +103,12 @@ describe("Start", () => {
     await press(name);
     expect(router.replace).toHaveBeenCalledWith("/home");
   });
+
+  test("shows the sleeping dog without reading out the Zs", async () => {
+    await show(<Start />);
+    expect(screen.getByLabelText("A dog asleep in its bed")).toBeOnTheScreen();
+    expect(screen.queryByText("Z")).toBeNull();
+  });
 });
 
 describe("Home", () => {
@@ -115,7 +121,7 @@ describe("Home", () => {
   test("shows the last session, its message and the tip, and says it is sample data", async () => {
     await show(<Home />);
     expect(await screen.findByText("Marta was calm for 82 of 130 minutes")).toBeOnTheScreen();
-    expect(screen.getByText("Practice session, 12:06 to 14:16")).toBeOnTheScreen();
+    expect(screen.getByText("Home alone session, 12:06 to 14:16")).toBeOnTheScreen();
     expect(screen.getByText("Longest calm: 41 min")).toBeOnTheScreen();
     expect(screen.getByText("Make alone time a little tastier")).toBeOnTheScreen();
     expect(screen.getAllByText("Sample data")).toHaveLength(2);
@@ -199,9 +205,9 @@ describe("Training while a session runs", () => {
     await show(<Training />);
     await connect({ session: running });
     await seconds(15, { session: running });
-    expect(screen.getByLabelText("Harness connected")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Harness connected, recording a session")).toBeOnTheScreen();
     await seconds(1, { session: running, online: false, state: "unknown" });
-    expect(screen.getByLabelText("Harness offline")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Harness disconnected")).toBeOnTheScreen();
     expect(screen.getByText("No data from the harness right now")).toBeOnTheScreen();
     expect(screen.queryByText(/has been calm/)).toBeNull();
   });
@@ -211,7 +217,7 @@ describe("Training while a session runs", () => {
     await connect({ session: running });
     await seconds(15, { session: running });
     await seconds(11, null);
-    expect(screen.getByLabelText("Harness offline")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Harness disconnected")).toBeOnTheScreen();
   });
 
   test("pause becomes continue, and stop ends it and opens Home", async () => {
@@ -340,11 +346,11 @@ test("Tips shows the notifications", async () => {
   expect(screen.getAllByText("Sample data")).toHaveLength(4);
 });
 
-test("the dot is yellow for simulated data and red without an address", async () => {
+test("the dot is green for simulated data and red without an address", async () => {
   await show(<Profile />);
   await connect({ source: "sim" });
-  expect(screen.getByLabelText("Harness connecting or simulated")).toBeOnTheScreen();
+  expect(screen.getByLabelText("Harness connected")).toBeOnTheScreen();
   mocked.hasUrl.mockReturnValue(false);
   await seconds(1, null);
-  expect(screen.getByLabelText("Harness offline")).toBeOnTheScreen();
+  expect(screen.getByLabelText("Harness disconnected")).toBeOnTheScreen();
 });

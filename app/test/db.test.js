@@ -13,15 +13,15 @@ test('start, feed, end, report and history', () => {
   const started = s.start(20);
   assert.equal(started.plannedMinutes, 20);
   assert.throws(() => s.start(), { status: 409 });
-  for (let i = 0; i < 150; i++) s.add({ at: (now += 1000), state: i < 30 ? 'restless' : 'resting', activity: i < 30 ? 100 : 2 });
+  for (let i = 0; i < 130; i++) s.add({ at: (now += 1000), state: i < 30 ? 'restless' : 'resting', activity: i < 30 ? 100 : 2 });
   assert.equal(s.live().restlessEpisodes, 1);
   const report = s.end(started.id);
-  assert.equal(report.durationSeconds, 150);
+  assert.equal(report.durationSeconds, 130);
   assert.equal(report.restlessSeconds, 30);
-  assert.equal(report.settleSeconds, null); // only 120 s calm, M is 180
+  assert.equal(report.settleSeconds, null); // only 100 s calm, M is 120
   assert.equal(report.tip, 'shorter');
   assert.equal(report.timeline.length, 3);
-  assert.equal(report.timeline.reduce((a, m) => a + m.dataSeconds, 0), 150);
+  assert.equal(report.timeline.reduce((a, m) => a + m.dataSeconds, 0), 130);
   assert.equal(s.live(), null);
   assert.throws(() => s.end(started.id), { status: 409 });
   assert.throws(() => s.end(999), { status: 404 });

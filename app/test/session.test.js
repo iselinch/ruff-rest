@@ -37,15 +37,41 @@ test('restless for 2 min then calm: settle time is 2 min, one episode', () => {
   assert.equal(report.tip, 'same'); // restless 17% > 10%
 });
 
-test('short twitches under N seconds are not episodes, but still count as restless time', () => {
-  const { report } = run([['resting', 60], ['restless', 5], ['resting', 60], ['restless', 9], ['resting', 60], ['restless', 10], ['resting', 200]]);
+test('movement under N seconds is not a restless spell, but still counts as restless time', () => {
+  const { report } = run([['resting', 60], ['restless', 5], ['resting', 60], ['restless', 29], ['resting', 60], ['restless', 30], ['resting', 200]]);
   assert.equal(report.restlessEpisodes, 1);
-  assert.equal(report.restlessSeconds, 24);
+  assert.equal(report.restlessSeconds, 64);
 });
 
-test('settling needs M minutes of calm in one go', () => {
-  const { report } = run([['resting', 170], ['restless', 15], ['resting', 179], ['restless', 15], ['resting', 180]]);
-  assert.equal(report.settleSeconds, 170 + 15 + 179 + 15);
+test('settling needs M minutes of calm, and 15 s of movement starts the count again', () => {
+  const { report } = run([['resting', 110], ['restless', 15], ['resting', 119], ['restless', 15], ['resting', 120]]);
+  assert.equal(report.settleSeconds, 110 + 15 + 119 + 15);
+});
+
+test('a short shift of position does not undo settling', () => {
+  // restless 1 min, calm 1 min, rolls over for 10 s, calm 1 min → calm stretch since 60 s is 130 s long
+  const { report, tr } = run([['restless', 60], ['resting', 60], ['restless', 10], ['resting', 60]]);
+  assert.equal(report.settleSeconds, 60);
+  assert.equal(report.longestCalmSeconds, 130);
+  assert.equal(report.restlessSeconds, 70);
+  assert.equal(report.restlessEpisodes, 1);
+  assert.equal(tr.live(0).settled, true);
+});
+
+test('settled shows on the live screen as soon as M minutes of calm have passed', () => {
+  const { tr } = run([['resting', 119]]);
+  assert.equal(tr.live(0).settled, false);
+  tr.add({ at: T0 + 120_000, state: 'resting', activity: 2 });
+  assert.equal(tr.live(0).settled, true);
+});
+
+test('stats saved before the calm stretch existed still load', () => {
+  const old = newStats(T0);
+  delete old.calm;
+  const tr = new SessionTracker(old);
+  let at = T0;
+  for (let i = 0; i < 120; i++) tr.add({ at: (at += 1000), state: 'resting', activity: 2 });
+  assert.equal(tr.report(at).settleSeconds, 0);
 });
 
 test('never settled → shorter', () => {
@@ -70,8 +96,8 @@ test('alert after K min restless in a row, then a cooldown', () => {
 });
 
 test('a gap breaks a calm stretch, and offline time is reported', () => {
-  const { report } = run([['resting', 120], ['gap', 60], ['resting', 120]]);
-  assert.equal(report.longestCalmSeconds, 120);
+  const { report } = run([['resting', 100], ['gap', 60], ['resting', 100]]);
+  assert.equal(report.longestCalmSeconds, 100);
   assert.equal(report.settleSeconds, null);
   assert.equal(report.offlineSeconds, 60);
 });
@@ -108,5 +134,5 @@ test('tip rules on their own', () => {
   assert.equal(nextStepTip({ ...base, restlessSeconds: 500 }).tip, 'shorter');
   assert.equal(nextStepTip({ ...base, alertCount: 1 }).tip, 'shorter');
   assert.equal(nextStepTip({ ...base, dataSeconds: 400 }).tip, 'unknown');
-  assert.ok(DEFAULT_RULES.settleCalmSeconds === 180);
+  assert.ok(DEFAULT_RULES.settleCalmSeconds === 120);
 });

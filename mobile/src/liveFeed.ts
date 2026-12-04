@@ -4,8 +4,6 @@ import type { Reading, Snapshot } from "./types";
 
 export interface Feed {
   streamOpen: boolean;
-  /** When the stream last opened or closed, in phone time. */
-  changedAt: number;
   lastEventAt: number;
   snapshot: Snapshot | null;
   /** In Pi time, oldest first. */
@@ -22,7 +20,6 @@ const MAX_READINGS = 18_000;
 
 export const initialFeed = (now: number): Feed => ({
   streamOpen: false,
-  changedAt: now,
   lastEventAt: now,
   snapshot: null,
   readings: [],
@@ -32,16 +29,10 @@ export const initialFeed = (now: number): Feed => ({
 export function reduceFeed(feed: Feed, action: FeedAction): Feed {
   if (action.type !== "snapshot") {
     const streamOpen = action.type === "open";
-    // Failed retries report "close" again and again; only a real change restarts the clock.
+    // Failed retries report "close" again and again; only a real change counts.
     if (streamOpen === feed.streamOpen) return feed;
-    if (streamOpen) {
-      return { ...feed, streamOpen, changedAt: action.at, lastEventAt: action.at, snapshot: null };
-    }
-    // The connection was lost at the last update, also when the stream went silent before it closed.
-    // With the harness already offline nothing gets better or worse, so its clock keeps running.
-    let changedAt = action.at;
-    if (feed.snapshot) changedAt = feed.snapshot.online ? feed.lastEventAt : feed.changedAt;
-    return { ...feed, streamOpen, changedAt };
+    if (streamOpen) return { ...feed, streamOpen, lastEventAt: action.at, snapshot: null };
+    return { ...feed, streamOpen };
   }
 
   const { history, ...snapshot } = action.snapshot;

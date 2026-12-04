@@ -1,5 +1,7 @@
 // All settings come from environment variables (or a .env file next to package.json).
 // Every threshold here is a PLACEHOLDER until it is tuned from labelled recordings of the dog.
+import { DEFAULT_RULES as R } from './session.js';
+
 try { process.loadEnvFile(new URL('../.env', import.meta.url)); } catch { /* no .env is fine */ }
 
 const num = (name, fallback) => {
@@ -26,18 +28,21 @@ export const config = {
   // How much history the live page gets when it first connects
   historySeconds: num('HISTORY_SECONDS', 300),
   dbFile: process.env.DB_FILE ?? 'data/puppy.db',
+
   // Personal bests (src/milestones.js): sessions shorter than this never count, so a quick test tap is not a
   // "best". PLACEHOLDER chosen by the team, not from a source.
   milestoneMinSessionSeconds: num('MILESTONE_MIN_SESSION_SECONDS', 60),
   // Session rules (HANDOFF 6.2.3). PLACEHOLDERS until they come from a cited source.
+
   rules: {
-    episodeMinSeconds: num('EPISODE_MIN_SECONDS', 10), // N
-    settleCalmSeconds: num('SETTLE_CALM_SECONDS', 180), // M
-    alertAfterSeconds: num('ALERT_AFTER_SECONDS', 300), // K
-    alertCooldownSeconds: num('ALERT_COOLDOWN_SECONDS', 600),
-    longerMaxSettleSeconds: num('TIP_LONGER_MAX_SETTLE_SECONDS', 300),
-    longerMaxRestlessShare: num('TIP_LONGER_MAX_RESTLESS_SHARE', 0.1),
-    shorterMinRestlessShare: num('TIP_SHORTER_MIN_RESTLESS_SHARE', 0.5),
-    minDataShare: num('TIP_MIN_DATA_SHARE', 0.5),
+    episodeMinSeconds: num('EPISODE_MIN_SECONDS', R.episodeMinSeconds), // N
+    settleCalmSeconds: num('SETTLE_CALM_SECONDS', R.settleCalmSeconds), // M
+    calmBreakSeconds: num('CALM_BREAK_SECONDS', R.calmBreakSeconds),
+    alertAfterSeconds: num('ALERT_AFTER_SECONDS', R.alertAfterSeconds), // K
+    alertCooldownSeconds: num('ALERT_COOLDOWN_SECONDS', R.alertCooldownSeconds),
+    longerMaxSettleSeconds: num('TIP_LONGER_MAX_SETTLE_SECONDS', R.longerMaxSettleSeconds),
+    longerMaxRestlessShare: num('TIP_LONGER_MAX_RESTLESS_SHARE', R.longerMaxRestlessShare),
+    shorterMinRestlessShare: num('TIP_SHORTER_MIN_RESTLESS_SHARE', R.shorterMinRestlessShare),
+    minDataShare: num('TIP_MIN_DATA_SHARE', R.minDataShare),
   },
 };
