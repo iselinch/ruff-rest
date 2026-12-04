@@ -19,6 +19,8 @@ import Profile, * as ProfileRoute from "../app/(tabs)/profile";
 import Tips, * as TipsRoute from "../app/(tabs)/tips";
 import Training, * as TrainingRoute from "../app/(tabs)/training";
 import Start, * as StartRoute from "../app/index";
+import * as PastSessionRoute from "../app/sessions/[id]";
+import * as PastSessionsRoute from "../app/sessions/index";
 
 jest.mock("@/api");
 jest.mock("@expo-google-fonts/inter", () => ({ useFonts: () => [true, null] }));
@@ -104,6 +106,8 @@ test("every route has the error screen", () => {
     TrainingRoute,
     ProfileRoute,
     TipsRoute,
+    PastSessionsRoute,
+    PastSessionRoute,
   ]) {
     expect(route.ErrorBoundary).toBe(ScreenError);
   }

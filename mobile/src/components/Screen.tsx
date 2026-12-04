@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Image, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { colors, MARGIN, text } from "../theme";
@@ -9,11 +9,13 @@ interface Props {
   title: string;
   /** Drawn at the top right of the content, over the card. */
   art?: ReactNode;
+  /** Shows a back button above the title, for screens outside the tabs. */
+  onBack?: () => void;
   children: ReactNode;
 }
 
 /** Top bar with the status dot, a title and scrolling content. */
-export function Screen({ title, art, children }: Props) {
+export function Screen({ title, art, onBack, children }: Props) {
   const { top } = useSafeAreaInsets();
   return (
     <View style={styles.screen}>
@@ -34,6 +36,17 @@ export function Screen({ title, art, children }: Props) {
         </View>
       </View>
       <ScrollView contentContainerStyle={styles.content}>
+        {onBack && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            hitSlop={8}
+            onPress={onBack}
+            style={({ pressed }) => [styles.back, pressed && styles.pressed]}
+          >
+            <Text style={text.body}>‹ Back</Text>
+          </Pressable>
+        )}
         {art}
         <Text accessibilityRole="header" style={[text.h1, art ? styles.lowTitle : null]}>
           {title}
@@ -66,4 +79,6 @@ const styles = StyleSheet.create({
   dot: { position: "absolute", right: -1, bottom: -1 },
   content: { padding: MARGIN, paddingTop: 10, paddingBottom: 24, gap: 12 },
   lowTitle: { marginTop: 24 },
+  back: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center" },
+  pressed: { opacity: 0.7 },
 });

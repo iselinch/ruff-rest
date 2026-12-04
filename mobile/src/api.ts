@@ -1,6 +1,6 @@
 import EventSource from "react-native-sse";
 
-import { newestToday, rangeFromPi, sessionFromPi } from "./piSessions";
+import { newestToday, pastFromPi, rangeFromPi, sessionFromPi } from "./piSessions";
 import {
   sampleDog,
   sampleLastSession,
@@ -13,6 +13,7 @@ import type {
   AppNotification,
   Dog,
   LongRange,
+  PastSession,
   PiSession,
   RangeHistory,
   Session,
@@ -180,6 +181,24 @@ export async function getRange(range: LongRange, now: number): Promise<RangeHist
     // The Pi is out of reach: show the sample.
   }
   return sampleRange(range, now);
+}
+
+/** Every ended session on the Pi, newest first. Null when the Pi cannot be reached. */
+export async function getPastSessions(): Promise<PastSession[] | null> {
+  try {
+    return pastFromPi(await request<PiSession[]>("/api/sessions"));
+  } catch {
+    return null;
+  }
+}
+
+/** One session with its timeline. Null when the Pi cannot be reached or does not have it. */
+export async function getSession(id: number): Promise<Session | null> {
+  try {
+    return sessionFromPi(await request<PiSession>(`/api/sessions/${id}`));
+  } catch {
+    return null;
+  }
 }
 
 // ---------- not on the Pi yet ----------

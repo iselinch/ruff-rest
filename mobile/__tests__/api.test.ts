@@ -193,3 +193,39 @@ describe("the live stream", () => {
     expect(Stream).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("past sessions", () => {
+  const ended = {
+    id: 4,
+    startedAt: NOW - 600_000,
+    endedAt: NOW - 300_000,
+    durationSeconds: 300,
+    settleSeconds: 60,
+    restlessSeconds: 20,
+    longestCalmSeconds: 200,
+    offlineSeconds: 0,
+    tip: "same",
+    tipReason: "Reason.",
+  };
+
+  test("the list comes from the Pi without the running session", async () => {
+    fetchMock.mockReturnValue(answer([{ ...ended, id: 5, endedAt: null }, ended]));
+    const past = await load(PI).getPastSessions();
+    expect(fetchMock).toHaveBeenCalledWith(`${PI}/api/sessions`, expect.anything());
+    expect(past?.map((s) => s.id)).toEqual([4]);
+  });
+
+  test("one session is fetched by its id", async () => {
+    fetchMock.mockReturnValue(answer({ ...ended, timeline: [] }));
+    const session = await load(PI).getSession(4);
+    expect(fetchMock).toHaveBeenCalledWith(`${PI}/api/sessions/4`, expect.anything());
+    expect(session?.source).toBe("live");
+  });
+
+  test("null when the Pi is out of reach or has no such session", async () => {
+    fetchMock.mockRejectedValue(new Error("no contact"));
+    expect(await load(PI).getPastSessions()).toBeNull();
+    fetchMock.mockReturnValue(answer({ code: "SESSION_NOT_FOUND" }, 404));
+    expect(await load(PI).getSession(99)).toBeNull();
+  });
+});
