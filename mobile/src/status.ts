@@ -1,6 +1,6 @@
 import type { Snapshot } from "./types";
 
-export type Dot = "green" | "yellow" | "red";
+export type Dot = "green" | "red" | "grey";
 
 export interface DotInput {
   hasUrl: boolean;
@@ -18,15 +18,15 @@ const LIMIT_MS = 10_000;
  */
 export function dotStatus(input: DotInput): Dot {
   const { hasUrl, streamOpen, lastEventAgeMs, snapshot } = input;
-  if (!hasUrl || !streamOpen || !snapshot || !snapshot.online) return "red";
+  if (!hasUrl || !streamOpen || !snapshot || !snapshot.online) return "grey";
   // An online harness sends something every second, so silence means the connection is lost.
-  if (lastEventAgeMs >= LIMIT_MS) return "red";
-  return snapshot.session ? "yellow" : "green";
+  if (lastEventAgeMs >= LIMIT_MS) return "grey";
+  return snapshot.session ? "red" : "green";
 }
 
 /** What a screen reader says for the dot. */
 export const DOT_LABEL: Record<Dot, string> = {
   green: "Harness connected",
-  yellow: "Harness connected, recording a session",
-  red: "Harness disconnected",
+  red: "Recording a session",
+  grey: "Harness disconnected",
 };
